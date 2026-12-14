@@ -470,6 +470,8 @@ class OfflineManager @Inject constructor(
             _active.value = emptyMap()
             _running.value = false
             dao.requeueInterrupted()
+            // The recording Soloists' stream caches (up to 100 MB each) are not needed between runs.
+            File(context.filesDir, "soloist-dl").listFiles()?.forEach { File(it, "cache").deleteRecursively() }
         }
     }
 

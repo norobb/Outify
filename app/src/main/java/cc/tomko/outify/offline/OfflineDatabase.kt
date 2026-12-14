@@ -101,11 +101,18 @@ interface OfflineDao {
     @Query("UPDATE offline_tracks SET trackJson = :json, name = :name, artists = :artists, durationMs = :durationMs WHERE uri = :uri")
     suspend fun updateMetadata(uri: String, json: String, name: String, artists: String, durationMs: Long)
 
-    /** Next tracks to fetch, oldest first, the failed ones only after a while. */
+    /**
+     * Next tracks to fetch: in the order of their collections (the first songs of
+     * every downloaded playlist first, so each becomes playable early), the
+     * failed ones last.
+     */
     @Query(
-        """SELECT * FROM offline_tracks WHERE state = 0
-           OR (state = 3 AND attempts < :maxAttempts)
-           ORDER BY state ASC, attempts ASC, addedAt ASC LIMIT :limit"""
+        """SELECT * FROM offline_tracks t WHERE t.state = 0
+           OR (t.state = 3 AND t.attempts < :maxAttempts)
+           ORDER BY t.state ASC, t.attempts ASC,
+             (SELECT MIN(c.position) FROM offline_collection_tracks c WHERE c.trackUri = t.uri) ASC,
+             t.addedAt ASC
+           LIMIT :limit"""
     )
     suspend fun pending(limit: Int, maxAttempts: Int): List<OfflineTrackEntity>
 
