@@ -36,8 +36,21 @@ the account's devices (no media notification, nothing in the Spotify app) and
 never takes the active device, so your own music keeps playing on the phone
 while the queue runs.
 
+## Quality
+Settings → Downloads → Quality:
+- **Normal**: AAC 160 kbps from Spotify's 160 kbps stream (about 1.2 MB a minute).
+- **High** (default): AAC 256 kbps from Spotify's 320 kbps stream (about 2 MB a minute).
+- **Lossless**: FLAC from Spotify's lossless stream (Soloist level 6, up to
+  24 bit), with volume normalization off so Soloist hands over the samples
+  unchanged. `LosslessSink` turns them back into the exact integers and finds
+  the bit depth from the music (16 bit while every sample fits, else 24);
+  `FlacFileEncoder` is a small FLAC encoder of our own, since Android has none
+  that keeps 24 bit on every version. About 5 to 10 MB a minute.
+
+A new quality applies to songs downloaded from then on.
+
 ## Storage
-- `files/offline/tracks/<track id>.m4a`: the songs, in the app's private
+- `files/offline/tracks/<track id>.m4a|.flac`: the songs, in the app's private
   storage only (not visible to other apps, not backed up).
 - `files/offline/covers/<image id>`: album covers; Coil serves Spotify cover
   URLs from here (`OfflineCoverInterceptor`), so artwork shows offline.
@@ -58,7 +71,7 @@ removed ones are deleted.
 `app/src/main/java/cc/tomko/outify/offline/`:
 - `OfflineManager`: collections, queue, settings, network state.
 - `OfflineDownloadService`: foreground service (`dataSync`) running the queue.
-- `SoloistTrackDownloader`, `AacFileEncoder`.
+- `SoloistTrackDownloader`; `PcmSink` with `AacFileEncoder` and `LosslessSink` + `FlacFileEncoder`.
 - `OfflinePlayback`: ExoPlayer for downloaded songs; owns
   `PlaybackStateHolder` as `PlaybackOwner.OFFLINE` while it plays.
   `SpircWrapper` routes play requests and controls to it.

@@ -17,7 +17,7 @@ interface TrackDownloader {
     fun download(
         uri: String,
         durationMs: Long,
-        highQuality: Boolean,
+        quality: DownloadQuality,
         output: File,
         progress: (Float) -> Unit,
     ): File

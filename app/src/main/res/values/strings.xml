@@ -718,8 +718,13 @@
     <string name="offline_section_settings">Settings</string>
     <string name="offline_wifi_only">Download on Wi-Fi only</string>
     <string name="offline_wifi_only_desc">Mobile data stays untouched</string>
-    <string name="offline_high_quality">High quality</string>
-    <string name="offline_high_quality_desc">Takes about 2 MB per minute instead of 1.2 MB</string>
+    <string name="offline_quality">Quality</string>
+    <string name="offline_quality_normal">Normal</string>
+    <string name="offline_quality_high">High</string>
+    <string name="offline_quality_lossless">Lossless</string>
+    <string name="offline_quality_normal_desc">AAC 160 kbps, about 1.2 MB per minute</string>
+    <string name="offline_quality_high_desc">AAC 256 kbps from Spotify\'s 320 kbps stream, about 2 MB per minute</string>
+    <string name="offline_quality_lossless_desc">FLAC, exactly as Spotify\'s lossless stream (up to 24 bit), about 5 to 10 MB per minute. Without volume normalization.</string>
     <string name="offline_prefer">Play downloads when online</string>
     <string name="offline_prefer_desc">Downloaded playlists play from this phone even with a connection, to save data. Without a connection they always do.</string>
     <string name="offline_parallel">Simultaneous downloads</string>
