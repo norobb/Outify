@@ -57,7 +57,8 @@ object AppModule {
             .components {
                 add(
                     cc.tomko.outify.offline.OfflineCoverInterceptor(
-                        context.filesDir.resolve("offline/covers")
+                        context.filesDir.resolve("offline/covers"),
+                        cc.tomko.outify.utils.PinnedImages.dir(context),
                     )
                 )
             }
