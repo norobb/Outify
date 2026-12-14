@@ -121,8 +121,17 @@ fun SharedTransitionScope.LibraryScreen(
     val currentAudio by viewModel.currentAudio.collectAsState(initial = null)
 
     LaunchedEffect(Unit) { viewModel.loadPlaylistUris() }
+    val offline = cc.tomko.outify.ui.components.LocalOfflineState.current.offline
+    val openDownloaded: (String) -> Unit = { uri ->
+        when (cc.tomko.outify.offline.OfflineManager.kindOf(uri)) {
+            cc.tomko.outify.offline.OfflineManager.KIND_LIKED -> backStack.add(Route.LikedScreen())
+            cc.tomko.outify.offline.OfflineManager.KIND_ALBUM -> backStack.add(Route.AlbumScreen(uri))
+            else -> backStack.add(Route.PlaylistScreen(uri))
+        }
+    }
 
-    if (libraryState.error != null && libraryState.playlists.isEmpty() && libraryState.selectedTab == LibraryTab.Playlists) {
+    // Offline the library cannot load, but the downloads are there.
+    if (libraryState.error != null && libraryState.playlists.isEmpty() && libraryState.selectedTab == LibraryTab.Playlists && !offline) {
         ErrorScreen(
             message = libraryState.error!!,
             onRetry = { viewModel.retry() },
@@ -251,7 +260,12 @@ fun SharedTransitionScope.LibraryScreen(
 
             when (selectedTab) {
                 LibraryTab.Playlists -> {
-                    if (flatItems.isEmpty()) {
+                    if (offline) {
+                        item(key = "offline_downloads") {
+                            cc.tomko.outify.ui.components.DownloadedCollectionsSection(onOpen = openDownloaded)
+                        }
+                    }
+                    if (flatItems.isEmpty() && !offline) {
                         item(key = "playlists_empty") {
                             Box(
                                 modifier = Modifier

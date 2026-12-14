@@ -1,6 +1,14 @@
 package cc.tomko.outify.ui.components
 
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -171,4 +179,77 @@ fun DownloadedMark(modifier: Modifier = Modifier) {
         tint = MaterialTheme.colorScheme.primary,
         modifier = modifier.size(18.dp),
     )
+}
+
+/**
+ * The downloaded playlists, albums and liked songs, for the library while the
+ * phone is offline (the rest of the library cannot play then).
+ */
+@Composable
+fun DownloadedCollectionsSection(
+    onOpen: (uri: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val manager = rememberOfflineManager()
+    val collections by manager.collections.collectAsState(initial = emptyList())
+    androidx.compose.foundation.layout.Column(modifier = modifier) {
+        Text(
+            stringResource(R.string.offline_library_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        if (collections.isEmpty()) {
+            Text(
+                stringResource(R.string.offline_library_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+        }
+        collections.forEach { collection ->
+            androidx.compose.foundation.layout.Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpen(collection.uri) }
+                    .padding(horizontal = 28.dp, vertical = 8.dp),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    if (collection.coverUrl != null) {
+                        SmartImage(collection.coverUrl, Modifier.size(56.dp))
+                    } else {
+                        Icon(
+                            if (collection.kind == OfflineManager.KIND_LIKED) Icons.Rounded.Favorite
+                            else Icons.Rounded.DownloadDone,
+                            contentDescription = null,
+                        )
+                    }
+                }
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp)
+                ) {
+                    Text(
+                        collection.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        stringResource(R.string.offline_library_count, collection.done, collection.total),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DownloadedMark()
+            }
+        }
+    }
 }

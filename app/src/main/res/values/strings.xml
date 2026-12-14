@@ -733,4 +733,7 @@
     <string name="offline_status_no_soloist">Downloads need Spotify Soloist. Turn it on under Settings → Playback.</string>
     <string name="offline_remove_all">Remove all downloads</string>
     <string name="offline_remove_all_text">Every downloaded song is deleted from this phone. Your playlists stay as they are.</string>
+    <string name="offline_library_title">Available offline</string>
+    <string name="offline_library_empty">Nothing downloaded yet. Downloaded playlists, albums and liked songs show up here when you are offline.</string>
+    <string name="offline_library_count">%1$d of %2$d songs downloaded</string>
 </resources>
