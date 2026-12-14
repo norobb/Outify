@@ -22,7 +22,7 @@ import kotlin.concurrent.thread
  * Each worker slot runs its own Soloist in single-track mode (`-s <uri>`), apart
  * from the one that is this phone's Connect device: its own data dir, holding a
  * copy of the main instance's signed-in session, and its own PCM FIFO
- * (soloist/pulse/pulse.c). Soloist plays the track through Spotify's own stack
+ * (soloist/pulse/src/lib.rs). Soloist plays the track through Spotify's own stack
  * and exits at its end; the PCM is encoded to AAC as it arrives. Nothing is
  * decrypted here: this is the audio Soloist plays, recorded instead of heard.
  *
@@ -93,7 +93,7 @@ class SoloistTrackDownloader(
         builder.environment()["HOME"] = home.path
         builder.environment()["SQUARE_PCM_FIFO"] = fifo.path
         // No dealer connection, so no Spotify Connect registration: the download is
-        // not shown as playback anywhere and never takes the active device (guard.c).
+        // not shown as playback anywhere and never takes the active device (soloist/guard).
         builder.environment()["SQ_BLOCK_HOSTS"] = "dealer"
 
         val stream = Recording()

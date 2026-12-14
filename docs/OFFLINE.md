@@ -33,7 +33,7 @@ sees these as plays of the account.
 
 The recording Soloists keep the main instance's device ID (Spotify binds the
 stored session to it) but never reach Spotify's dealer (`SQ_BLOCK_HOSTS=dealer`,
-handled in `soloist/seccomp/guard.c`). Without a dealer connection a Soloist
+handled in `soloist/guard/src/lib.rs`). Without a dealer connection a Soloist
 does not register with Spotify Connect: a download is not shown as playback on
 the account's devices (no media notification, nothing in the Spotify app) and
 never takes the active device, so your own music keeps playing on the phone
