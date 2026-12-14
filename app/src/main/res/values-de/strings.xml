@@ -167,4 +167,5 @@
     <string name="offline_library_empty">Noch nichts heruntergeladen. Heruntergeladene Playlists, Alben und Lieblingssongs erscheinen hier, wenn du offline bist.</string>
     <string name="offline_library_count">%1$d von %2$d Songs heruntergeladen</string>
     <string name="bitrate_lossless">Verlustfrei (FLAC, mit Spotify Soloist)</string>
+    <string name="offline_notification_overall">%1$d von %2$d</string>
 </resources>
