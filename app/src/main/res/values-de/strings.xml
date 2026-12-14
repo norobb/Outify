@@ -163,4 +163,7 @@
     <string name="offline_status_no_soloist">Downloads brauchen Spotify Soloist. Schalte es unter Einstellungen → Wiedergabe ein.</string>
     <string name="offline_remove_all">Alle Downloads entfernen</string>
     <string name="offline_remove_all_text">Alle heruntergeladenen Songs werden vom Handy gelöscht. Deine Playlists bleiben, wie sie sind.</string>
+    <string name="offline_library_title">Offline verfügbar</string>
+    <string name="offline_library_empty">Noch nichts heruntergeladen. Heruntergeladene Playlists, Alben und Lieblingssongs erscheinen hier, wenn du offline bist.</string>
+    <string name="offline_library_count">%1$d von %2$d Songs heruntergeladen</string>
 </resources>

@@ -182,6 +182,9 @@ interface OfflineDao {
         insertCollectionTracks(rows)
     }
 
+    @Query("SELECT trackUri FROM offline_collection_tracks WHERE collectionUri = :uri ORDER BY position ASC")
+    suspend fun collectionTrackUris(uri: String): List<String>
+
     /** The collection's tracks that can be played offline, in its order. */
     @Query(
         """SELECT t.* FROM offline_collection_tracks c

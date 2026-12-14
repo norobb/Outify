@@ -391,6 +391,18 @@ class OfflineManager @Inject constructor(
 
     fun isDownloaded(trackUri: String): Boolean = trackUri in downloadedUris.value
 
+    /** A downloaded collection as stored (name, cover) and its songs in order; null when not downloaded. */
+    suspend fun storedCollection(uri: String): Pair<OfflineCollectionEntity, List<String>>? = withContext(Dispatchers.IO) {
+        val key = canonical(uri)
+        val collection = dao.collection(key) ?: return@withContext null
+        collection to dao.collectionTrackUris(key)
+    }
+
+    /** A track's metadata as stored with its download (for screens that cannot reach Spotify). */
+    suspend fun storedTrack(uri: String): Track? = withContext(Dispatchers.IO) {
+        dao.track(uri)?.let { runCatching { json.decodeFromString(Track.serializer(), it.trackJson) }.getOrNull() }
+    }
+
     private fun OfflineTrackEntity.toItem(): OfflineItem? {
         val file = filePath?.let(::File)?.takeIf { it.exists() } ?: return null
         val track = runCatching { json.decodeFromString(Track.serializer(), trackJson) }.getOrNull()

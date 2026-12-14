@@ -13,6 +13,9 @@ without a connection.
   queue with the songs in progress, the storage used, and the settings:
   Wi-Fi only (default on), quality, simultaneous downloads (Soloist only) and
   "Play downloads when online".
+- Without a connection the library shows what is downloaded ("Available
+  offline") at the top of the playlists, and a downloaded playlist opens from
+  what was stored with the download (name, songs, metadata, covers).
 - Without a connection, playing a playlist, album or the liked songs plays its
   downloaded songs; the player, notification, widget and queue work as usual.
   With "Play downloads when online", downloaded collections always play from
