@@ -71,6 +71,7 @@ fun SharedTransitionScope.SwipeableTrackRowConfigured(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val offlineState = cc.tomko.outify.ui.components.LocalOfflineState.current
 
     if (track == null) {
         Row(
@@ -147,6 +148,8 @@ fun SharedTransitionScope.SwipeableTrackRowConfigured(
                 isLoaded = currentAudio?.uri.equals(track.uri),
                 isPlaying = isPlaybackPlaying,
                 isSelected = isSelected,
+                isDownloaded = offlineState.downloaded.contains(track.uri),
+                isUnavailable = offlineState.offline && !offlineState.downloaded.contains(track.uri),
 
                 showAlbumName = showAlbumName,
                 albumName = track.album?.name,

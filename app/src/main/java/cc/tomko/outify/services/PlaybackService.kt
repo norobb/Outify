@@ -332,11 +332,12 @@ class PlaybackService : MediaLibraryService(),
     }
 
     private fun toggleRepeatMode() {
-        if (!playbackStateHolder.localPlaybackAllowed) return
+        if (!playbackStateHolder.phoneControlsPlayback) return
         val state = playbackStateHolder.state.value
         val repeatMode = state.repeatMode.next()
 
         player.repeatMode = repeatMode.toMediaRepeatMode()
+        if (playbackStateHolder.offlineActive) return
 
         scope.launch {
             settings.setRepeatMode(repeatMode.repeat, repeatMode.repeatTrack)
@@ -346,7 +347,12 @@ class PlaybackService : MediaLibraryService(),
     }
 
     private fun toggleShuffle() {
-        if (!playbackStateHolder.localPlaybackAllowed) return
+        if (!playbackStateHolder.phoneControlsPlayback) return
+        if (playbackStateHolder.offlineActive) {
+            // The offline player's own state; Spotify's saved setting stays as it is.
+            spirc.shuffle(!playbackStateHolder.state.value.shuffleEnabled)
+            return
+        }
         scope.launch {
             // Read after the preceding toggle was saved, so rapid taps alternate
             // instead of both applying the same stale notification snapshot.
@@ -377,7 +383,7 @@ class PlaybackService : MediaLibraryService(),
             val buttons = listOf(
                 shuffleNotificationButton(
                     enabled = shuffle,
-                    hasAudio = hasAudio && playbackStateHolder.localPlaybackAllowed,
+                    hasAudio = hasAudio && playbackStateHolder.phoneControlsPlayback,
                     displayName = getString(if (shuffle) R.string.shuffle_turn_off else R.string.shuffle_turn_on),
                 ),
                 CommandButton.Builder(
@@ -419,7 +425,7 @@ class PlaybackService : MediaLibraryService(),
                         )
                     )
                     .setSessionCommand(MediaSessionConstants.CommandToggleRepeatMode)
-                    .setEnabled(hasAudio && playbackStateHolder.localPlaybackAllowed)
+                    .setEnabled(hasAudio && playbackStateHolder.phoneControlsPlayback)
                     .build(),
             )
             session.setMediaButtonPreferences(buttons)

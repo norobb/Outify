@@ -3,7 +3,8 @@ package cc.tomko.outify.playback.model
 import cc.tomko.outify.core.connect.ConnectTarget
 import cc.tomko.outify.core.model.PlayableAudio
 
-enum class PlaybackOwner { UNKNOWN, LOCAL, REMOTE }
+/** OFFLINE: downloaded tracks played by the app's own player ([cc.tomko.outify.offline.OfflinePlayback]). */
+enum class PlaybackOwner { UNKNOWN, LOCAL, REMOTE, OFFLINE }
 
 /**
  * Holds current playback state

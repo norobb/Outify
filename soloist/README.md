@@ -9,7 +9,8 @@
 
 Spotify's Soloist (the official Linux arm64 player, from
 soloist-builds.spotifycdn.com) run inside the app as this phone's player, in
-place of librespot. librespot stays as the fallback and for downloads.
+place of librespot. librespot stays as the fallback. Downloads for offline listening run a
+second Soloist in single-track mode per song, see `docs/OFFLINE.md`.
 
 Nothing here reimplements Spotify's DRM: the official binary runs as is, under
 its own glibc, and these pieces only adapt the process to Android.

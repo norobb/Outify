@@ -66,6 +66,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object MiscSettings : Route, NavKey
 
+    /** Offline listening: downloaded playlists, queue and settings. */
+    @Serializable
+    data object DownloadsScreen : Route, NavKey
+
     @Serializable
     data object DebugScreen : Route, NavKey
 }
