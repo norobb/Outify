@@ -146,6 +146,10 @@ class SpircWrapper @Inject constructor(
         }
     }
 
+    /** The in-app Soloist player's device id while it has playback and its local socket is up. */
+    private fun soloistDevice(): String? =
+        connectPlayback.snapshot.value?.target?.deviceId?.takeIf { SoloistManager.drivesLocally(it) }
+
     fun captureRemoteVolume(volume: Int): ConnectCommand? =
         connectPlayback.capture("volume", volume.toLong())
 
@@ -421,6 +425,12 @@ class SpircWrapper @Inject constructor(
      */
     override fun shuffle(enabled: Boolean): Boolean {
         if (offlineActive) return offline.setShuffle(enabled)
+        soloistDevice()?.let { device ->
+            scope.launch { settingsRepository.setShuffle(enabled) }
+            return SoloistManager.setShuffle(enabled).also {
+                if (it) playbackStateHolder.applySoloistCommand(device, "shuffle", if (enabled) 1L else 0L)
+            }
+        }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         scope.launch {
             savedQueueRepository.setActiveQueueId(null)
@@ -439,6 +449,14 @@ class SpircWrapper @Inject constructor(
      */
     override fun repeat(repeat: Boolean, repeatTrack: Boolean): Boolean {
         if (offlineActive) return offline.setRepeat(RepeatMode.fromSettings(repeat, repeatTrack))
+        soloistDevice()?.let { device ->
+            scope.launch { settingsRepository.setRepeatMode(repeat, repeatTrack) }
+            return SoloistManager.setRepeat(repeat, repeatTrack).also {
+                if (it) playbackStateHolder.applySoloistCommand(
+                    device, "repeat", repeat = RepeatMode.fromSettings(repeat, repeatTrack)
+                )
+            }
+        }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         scope.launch {
             settingsRepository.setRepeatMode(repeat, repeatTrack)
@@ -489,6 +507,7 @@ class SpircWrapper @Inject constructor(
             spotifyUri?.let { scope.launch { offline.playNext(it) } }
             return spotifyUri != null
         }
+        soloistDevice()?.let { return spotifyUri != null && SoloistManager.addToQueue(spotifyUri) }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         if (!requireReady("addToQueue")) return false
 
