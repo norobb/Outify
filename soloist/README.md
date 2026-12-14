@@ -68,6 +68,9 @@ without it.
 Environment: `GLIBC_TUNABLES=glibc.pthread.rseq=0`, `SSL_CERT_FILE`, `HOME`,
 `TMPDIR`, and for the audio `SQUARE_PCM_FIFO`, `SQUARE_XFADE_MS`,
 `SQUARE_XFADE_MAX_MS`, `SQUARE_XFADE_FLAG`, `SQUARE_XFADE_CONF`.
+`SQ_BLOCK_HOSTS` (comma-separated parts of host names, used by the offline
+downloads with `dealer`) makes `getaddrinfo` fail for matching hosts
+(`seccomp/guard.c`), which keeps a Soloist off Spotify Connect.
 
 ## glibc patches
 
