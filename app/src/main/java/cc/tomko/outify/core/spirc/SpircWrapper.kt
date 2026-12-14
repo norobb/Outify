@@ -18,6 +18,8 @@ import cc.tomko.outify.core.model.DevicesResponse
 import cc.tomko.outify.core.model.OutifyUri
 import cc.tomko.outify.data.repository.SavedQueueRepository
 import cc.tomko.outify.data.repository.SettingsRepository
+import cc.tomko.outify.offline.OfflinePlayback
+import cc.tomko.outify.playback.model.RepeatMode
 import cc.tomko.outify.playback.PlaybackStateHolder
 import cc.tomko.outify.services.PlaybackService
 import cc.tomko.outify.soloist.SoloistManager
@@ -61,7 +63,36 @@ class SpircWrapper @Inject constructor(
     private val savedQueueRepository: SavedQueueRepository,
     private val json: Json,
     val connectPlayback: ConnectPlaybackMonitor,
+    private val offlinePlaybackProvider: dagger.Lazy<OfflinePlayback>,
 ) : ISpircWrapper {
+    /** Downloaded tracks, played without Spotify; see [OfflinePlayback]. */
+    val offline: OfflinePlayback get() = offlinePlaybackProvider.get()
+
+    /** Offline playback owns the player: controls go there. */
+    private val offlineActive: Boolean get() = playbackStateHolder.offlineActive
+
+    /**
+     * Serves a play request from downloads when offline (or downloads preferred).
+     * null: take the normal route (offline playback, if any, is stopped first).
+     */
+    private fun loadOffline(contextUri: String?, trackUri: String?, shuffle: Boolean): Boolean? {
+        if (!offline.shouldHandle(contextUri, trackUri, isUsable)) {
+            if (offlineActive) offline.stop()
+            return null
+        }
+        if (!offlineActive && playbackStateHolder.state.value.isPlaying && !offline.isOfflineNetwork) {
+            runCatching { playerPause() }
+        }
+        scope.launch {
+            if (!offline.play(contextUri, trackUri, shuffle)) {
+                android.widget.Toast.makeText(
+                    context, cc.tomko.outify.R.string.offline_not_downloaded, android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        return true
+    }
+
     val scope = CoroutineScope(
         Dispatchers.Main.immediate + SupervisorJob()
     )
@@ -288,6 +319,19 @@ class SpircWrapper @Inject constructor(
         }
     }
 
+    /** Plays a downloaded collection from the phone, whatever the connection. */
+    fun playDownloaded(contextUri: String, shuffle: Boolean = false) {
+        // Spotify (here or on another device) stops first: one player at a time.
+        if (!offlineActive && playbackStateHolder.state.value.isPlaying) runCatching { playerPause() }
+        scope.launch {
+            if (!offline.play(contextUri, null, shuffle)) {
+                android.widget.Toast.makeText(
+                    context, cc.tomko.outify.R.string.offline_not_downloaded, android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     /** Logs and rejects a command that arrived while the runtime is unavailable. */
     private fun requireReady(command: String): Boolean {
         if (isUsable) return true
@@ -304,6 +348,11 @@ class SpircWrapper @Inject constructor(
      */
     @Synchronized
     override fun load(context: OutifyUri?, playingTrackUri: OutifyUri?): Boolean {
+        loadOffline(
+            context?.toUriString() ?: OutifyUri.Liked.toUriString(),
+            playingTrackUri?.toUriString(),
+            shuffle = false
+        )?.let { return it }
         if (!requireReady("load")) return false
         val play = ConnectPlay(
             context?.toUriString() ?: OutifyUri.Liked.toUriString(),
@@ -336,6 +385,11 @@ class SpircWrapper @Inject constructor(
     }
 
     override fun setQueue(uris: Array<String>, playingTrackUri: String?): Boolean {
+        if (offlineActive) {
+            // Only "play next" builds a queue: put its first track after the current one.
+            uris.firstOrNull()?.let { scope.launch { offline.playNext(it) } }
+            return true
+        }
         if (!requireReady("setQueue")) return false
         // Remote queue editing is not implemented; it must not steal playback.
         if (connectPlayback.snapshot.value?.let { it.isLocal || it.target.deviceId.isBlank() } != true) return false
@@ -347,6 +401,7 @@ class SpircWrapper @Inject constructor(
 
     @Synchronized
     override fun localLoad(uri: String): Boolean {
+        loadOffline(null, uri, shuffle = false)?.let { return it }
         if (!requireReady("localLoad")) return false
         if (connectPlayback.snapshot.value?.let { it.isLocal || it.target.deviceId.isBlank() } != true) return false
         playByUser()
@@ -365,6 +420,7 @@ class SpircWrapper @Inject constructor(
      * @return <code>true</code> if success
      */
     override fun shuffle(enabled: Boolean): Boolean {
+        if (offlineActive) return offline.setShuffle(enabled)
         if (!playbackStateHolder.localPlaybackAllowed) return false
         scope.launch {
             savedQueueRepository.setActiveQueueId(null)
@@ -382,6 +438,7 @@ class SpircWrapper @Inject constructor(
      * @return <code>true</code> if success
      */
     override fun repeat(repeat: Boolean, repeatTrack: Boolean): Boolean {
+        if (offlineActive) return offline.setRepeat(RepeatMode.fromSettings(repeat, repeatTrack))
         if (!playbackStateHolder.localPlaybackAllowed) return false
         scope.launch {
             settingsRepository.setRepeatMode(repeat, repeatTrack)
@@ -396,6 +453,7 @@ class SpircWrapper @Inject constructor(
      */
     @Synchronized
     override fun shuffleLoad(uri: String?): Boolean {
+        loadOffline(uri ?: OutifyUri.Liked.toUriString(), null, shuffle = true)?.let { return it }
         if (!requireReady("shuffleLoad")) return false
         val play = ConnectPlay(uri ?: OutifyUri.Liked.toUriString(), shuffle = true)
         loadOnSoloist(play)?.let { return it }
@@ -427,6 +485,10 @@ class SpircWrapper @Inject constructor(
      * @return `true` if loaded successfully
      */
     override fun addToQueue(spotifyUri: String?): Boolean {
+        if (offlineActive) {
+            spotifyUri?.let { scope.launch { offline.playNext(it) } }
+            return spotifyUri != null
+        }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         if (!requireReady("addToQueue")) return false
 
@@ -503,6 +565,7 @@ class SpircWrapper @Inject constructor(
         if (positionMs < 0) {
             return false
         }
+        if (offlineActive) return offline.seekTo(positionMs)
 
         // Checked before the optimistic UI update below, so a seek that cannot be
         // delivered does not leave the progress bar lying about the position.
@@ -527,6 +590,7 @@ class SpircWrapper @Inject constructor(
      */
     @Synchronized
     override fun playerPlay(): Boolean {
+        if (offlineActive) return offline.resume()
         if (!requireReady("playerPlay")) return false
         routeRemote("resume")?.let { return it }
 
@@ -542,6 +606,7 @@ class SpircWrapper @Inject constructor(
      */
     @Synchronized
     override fun playerPause(): Boolean {
+        if (offlineActive) return offline.pause()
         routeRemote("pause")?.let { return it }
         // Record intent even during a rebuild, before a delayed Playing event can arrive.
         playbackStateHolder.playbackIntent.pauseByUser()
@@ -555,6 +620,7 @@ class SpircWrapper @Inject constructor(
      */
     @Synchronized
     override fun playerPlayPause(): Boolean {
+        if (offlineActive) return offline.toggle()
         return if (playbackStateHolder.state.value.isPlaying) playerPause() else playerPlay()
     }
 
@@ -562,6 +628,7 @@ class SpircWrapper @Inject constructor(
      * Tells the player to skip to the next track
      */
     override fun playerNext(): Boolean {
+        if (offlineActive) return offline.next()
         if (!requireReady("playerNext")) return false
         playbackStateHolder.restorePlayer()
         routeRemote("skip_next")?.let { return it }
@@ -572,6 +639,7 @@ class SpircWrapper @Inject constructor(
      * Tells the player to play the previous track, or return to the start of current track
      */
     override fun playerPrevious(): Boolean {
+        if (offlineActive) return offline.previous()
         if (!requireReady("playerPrevious")) return false
         playbackStateHolder.restorePlayer()
         routeRemote("skip_prev")?.let { return it }
@@ -582,6 +650,7 @@ class SpircWrapper @Inject constructor(
      * Gets the previous tracks from queue
      */
     override suspend fun previousTracks(): List<QueueTrackDto> = withContext(Dispatchers.IO) {
+        if (offlineActive) return@withContext emptyList()
         val previousTracksJson = Spirc.nextTracks()
         if (previousTracksJson.isEmpty() || previousTracksJson == "[]") return@withContext emptyList()
 
@@ -597,6 +666,7 @@ class SpircWrapper @Inject constructor(
      * Gets the next tracks from queue
      */
     override suspend fun nextTracks(): List<QueueTrackDto> = withContext(Dispatchers.IO) {
+        if (offlineActive) return@withContext offline.upcoming()
         val nextTracksJson = Spirc.nextTracks()
         if (nextTracksJson.isEmpty() || nextTracksJson == "[]") return@withContext emptyList()
 
@@ -614,6 +684,7 @@ class SpircWrapper @Inject constructor(
      * @return `true` if successful
      */
     override suspend fun playNext(trackUri: String): Boolean {
+        if (offlineActive) return offline.playNext(trackUri)
         return try {
             withContext(Dispatchers.IO) {
                 val nextTracks: List<QueueTrackDto> = nextTracks()

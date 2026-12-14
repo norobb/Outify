@@ -70,6 +70,10 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var exceptionCollector: ExceptionCollector
 
+    /** Created at start: resumes an interrupted download queue and watches the network. */
+    @Inject
+    lateinit var offlineManager: cc.tomko.outify.offline.OfflineManager
+
     // context.imageLoader must resolve to the Hilt loader so there is one memory and disk cache.
     // An entry point works even if Coil asks before field injection has run.
     override fun newImageLoader(context: PlatformContext): ImageLoader =

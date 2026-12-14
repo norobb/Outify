@@ -250,13 +250,22 @@ fun SharedTransitionScope.AlbumDetailScreen(
                         }
                     },
                     actionButtonContent = {
-                        FilledIconButton(onClick = { viewModel.toggleSave() }) {
-                            Icon(
-                                imageVector = if (isSaved) Icons.Rounded.Favorite else Icons.Filled.FavoriteBorder,
-                                contentDescription = if (isSaved) stringResource(R.string.cd_unfavorite) else stringResource(
-                                    R.string.cd_favorite
-                                )
+                        androidx.compose.foundation.layout.Row(
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                        ) {
+                            cc.tomko.outify.ui.components.DownloadCollectionButton(
+                                uri = album.uri,
+                                name = album.name,
+                                coverUrl = artworkUrl,
                             )
+                            FilledIconButton(onClick = { viewModel.toggleSave() }) {
+                                Icon(
+                                    imageVector = if (isSaved) Icons.Rounded.Favorite else Icons.Filled.FavoriteBorder,
+                                    contentDescription = if (isSaved) stringResource(R.string.cd_unfavorite) else stringResource(
+                                        R.string.cd_favorite
+                                    )
+                                )
+                            }
                         }
                     }
                 )

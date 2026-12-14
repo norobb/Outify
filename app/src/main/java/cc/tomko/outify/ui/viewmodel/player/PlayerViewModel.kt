@@ -138,21 +138,24 @@ class PlayerViewModel @Inject constructor(
                 }
 
                 PlayerAction.RepeatToggle -> {
-                    if (!playbackStateHolder.localPlaybackAllowed) return@launch
-                    val current = settingsRepository.repeatMode.first()
+                    if (!playbackStateHolder.phoneControlsPlayback) return@launch
+                    val current = if (playbackStateHolder.offlineActive) playbackStateHolder.state.value.repeatMode
+                    else settingsRepository.repeatMode.first()
                     val next = current.next()
                     viewModelScope.launch {
-                        settingsRepository.setRepeat(next.repeat)
-                        settingsRepository.setRepeatTrack(next.repeatTrack)
+                        if (!playbackStateHolder.offlineActive) {
+                            settingsRepository.setRepeat(next.repeat)
+                            settingsRepository.setRepeatTrack(next.repeatTrack)
+                        }
                         spirc.repeat(next.repeat, next.repeatTrack)
                     }
                 }
 
                 PlayerAction.ShuffleToggle -> {
-                    if (!playbackStateHolder.localPlaybackAllowed) return@launch
+                    if (!playbackStateHolder.phoneControlsPlayback) return@launch
                     val newValue = !isShuffling.value
                     viewModelScope.launch {
-                        settingsRepository.setShuffle(newValue)
+                        if (!playbackStateHolder.offlineActive) settingsRepository.setShuffle(newValue)
                         spirc.shuffle(newValue)
                     }
                 }

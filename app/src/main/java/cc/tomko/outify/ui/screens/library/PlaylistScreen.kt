@@ -75,6 +75,7 @@ import cc.tomko.outify.ui.PopupSpec
 import cc.tomko.outify.ui.components.ArtworkBackground
 import cc.tomko.outify.ui.components.AutoScrollingText
 import cc.tomko.outify.ui.components.CollapsingHeader
+import cc.tomko.outify.ui.components.DownloadCollectionButton
 import cc.tomko.outify.ui.components.ErrorScreen
 import cc.tomko.outify.ui.components.PlaylistDetailSkeleton
 import cc.tomko.outify.ui.components.rememberCollapsingHeaderState
@@ -376,6 +377,11 @@ fun SharedTransitionScope.PlaylistScreen(
                                     )
                                 }
                             }
+                            DownloadCollectionButton(
+                                uri = playlist.uri,
+                                name = playlist.attributes.name,
+                                coverUrl = artworkUrl.takeIf { it.startsWith("https://") },
+                            )
                             FilledIconButton(onClick = { viewModel.toggleSave() }) {
                                 Icon(
                                     imageVector = if (isSaved) Icons.Rounded.Favorite else Icons.Filled.FavoriteBorder,

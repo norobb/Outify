@@ -319,6 +319,14 @@ fun SharedTransitionScope.LikedScreen(
                 ) {
                     Icon(Icons.Rounded.Shuffle, null)
                 }
+            },
+            actionButtonContent = {
+                val likedName = stringResource(R.string.library_liked_tracks)
+                cc.tomko.outify.ui.components.DownloadCollectionButton(
+                    uri = "outify:liked",
+                    name = likedName,
+                    coverUrl = null,
+                )
             }
         )
 
