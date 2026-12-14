@@ -46,6 +46,10 @@ while the queue runs.
   resync or logout does not drop downloads.
 - `files/soloist-dl/<slot>/`: the recording Soloists' data and cache.
 
+Songs are fetched in the order of their collections, the first songs of every
+downloaded playlist first, so each becomes playable early. The recording
+Soloists' stream caches are deleted after each run.
+
 A song stays as long as any downloaded collection holds it. Each download run
 first resolves every collection again: new songs in a playlist are queued,
 removed ones are deleted.

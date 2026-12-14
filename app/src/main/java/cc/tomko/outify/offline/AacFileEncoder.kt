@@ -34,6 +34,7 @@ class AacFileEncoder(
 
     /** Scratch for float to 16-bit conversion. */
     private var pcm16 = ByteArray(0)
+    private var floats = FloatArray(0)
 
     init {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
@@ -49,12 +50,15 @@ class AacFileEncoder(
     fun writeFloat(data: ByteArray, length: Int) {
         val samples = length / 4
         if (pcm16.size < samples * 2) pcm16 = ByteArray(samples * 2)
-        val src = ByteBuffer.wrap(data, 0, length).order(ByteOrder.LITTLE_ENDIAN)
+        if (floats.size < samples) floats = FloatArray(samples)
+        // Bulk read, then a tight loop: this runs for every second of every download.
+        ByteBuffer.wrap(data, 0, length).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(floats, 0, samples)
         for (i in 0 until samples) {
-            val f = src.getFloat(i * 4).coerceIn(-1f, 1f)
-            val s = (f * 32767f).toInt()
-            pcm16[i * 2] = (s and 0xff).toByte()
-            pcm16[i * 2 + 1] = ((s shr 8) and 0xff).toByte()
+            val f = floats[i]
+            val s = (if (f > 1f) 1f else if (f < -1f) -1f else f) * 32767f
+            val v = s.toInt()
+            pcm16[i * 2] = v.toByte()
+            pcm16[i * 2 + 1] = (v shr 8).toByte()
         }
         write16(pcm16, samples * 2)
     }
