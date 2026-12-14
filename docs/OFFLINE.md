@@ -28,6 +28,14 @@ by Outify. Soloist plays at about the speed of the music, so one song takes
 roughly its own length; up to four run side by side (default two). Spotify
 sees these as plays of the account.
 
+The recording Soloists keep the main instance's device ID (Spotify binds the
+stored session to it) but never reach Spotify's dealer (`SQ_BLOCK_HOSTS=dealer`,
+handled in `soloist/seccomp/guard.c`). Without a dealer connection a Soloist
+does not register with Spotify Connect: a download is not shown as playback on
+the account's devices (no media notification, nothing in the Spotify app) and
+never takes the active device, so your own music keeps playing on the phone
+while the queue runs.
+
 ## Storage
 - `files/offline/tracks/<track id>.m4a`: the songs, in the app's private
   storage only (not visible to other apps, not backed up).

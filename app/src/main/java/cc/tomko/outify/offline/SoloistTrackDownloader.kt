@@ -81,7 +81,7 @@ class SoloistTrackDownloader(
         val mainHome = SoloistRuntime.home(context)
         val builder = ProcessBuilder(
             SoloistRuntime.command(context, mainHome) + listOf(
-                "-n", "Outify download",
+                "-n", DEVICE_NAME,
                 "-D", data.path,
                 "-C", File(home, "cache").path,
                 "-z", "100",
@@ -92,6 +92,9 @@ class SoloistTrackDownloader(
         SoloistRuntime.environment(context, mainHome, builder.environment())
         builder.environment()["HOME"] = home.path
         builder.environment()["SQUARE_PCM_FIFO"] = fifo.path
+        // No dealer connection, so no Spotify Connect registration: the download is
+        // not shown as playback anywhere and never takes the active device (guard.c).
+        builder.environment()["SQ_BLOCK_HOSTS"] = "dealer"
 
         val bitRate = if (highQuality) 256_000 else 160_000
         val stream = Recording()
@@ -301,6 +304,13 @@ class SoloistTrackDownloader(
 
     companion object {
         private const val TAG = "SoloistDownload"
+
+        /**
+         * The name the recording Soloists run under. They keep the main instance's
+         * device ID (Spotify binds the stored session to it) and are never seen on
+         * Spotify Connect: SQ_BLOCK_HOSTS keeps them off the dealer.
+         */
+        const val DEVICE_NAME = "Outify download"
         private val colour = Regex("\u001B\\[[0-9;]*m")
 
         /** Soloist is usable for downloads (installed, key set, signed in once). */

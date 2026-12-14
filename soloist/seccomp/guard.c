@@ -57,3 +57,38 @@ EXPORT int pthread_sigmask(int how, const void *set, void *old) {
     sigset128 c;
     return real(how, how == 2 || how == 0 ? unblock_sys(set, &c) : set, old);
 }
+
+/* SQ_BLOCK_HOSTS: comma-separated parts of host names that do not resolve.
+ * The recording Soloists of the offline downloads set it to "dealer": without
+ * Spotify's dealer connection a Soloist never registers with Spotify Connect,
+ * so a download neither shows up as playback on the account's devices nor
+ * takes the active device from the user's own player. */
+struct addrinfo;
+extern char *getenv(const char *);
+extern char *strstr(const char *, const char *);
+#define EAI_NONAME (-2)
+
+static int blocked_host(const char *node) {
+    const char *list = getenv("SQ_BLOCK_HOSTS");
+    if (!list || !*list || !node) return 0;
+    char part[64];
+    while (*list) {
+        unsigned long n = 0;
+        while (list[n] && list[n] != ',') n++;
+        if (n > 0 && n < sizeof part) {
+            for (unsigned long i = 0; i < n; i++) part[i] = list[i];
+            part[n] = 0;
+            if (strstr(node, part)) return 1;
+        }
+        list += n;
+        if (*list == ',') list++;
+    }
+    return 0;
+}
+
+EXPORT int getaddrinfo(const char *node, const char *service, const struct addrinfo *hints, struct addrinfo **res) {
+    static int (*real)(const char *, const char *, const struct addrinfo *, struct addrinfo **);
+    if (!real) real = (int (*)(const char *, const char *, const struct addrinfo *, struct addrinfo **))dlsym(RTLD_NEXT, "getaddrinfo");
+    if (blocked_host(node)) return EAI_NONAME;
+    return real(node, service, hints, res);
+}
