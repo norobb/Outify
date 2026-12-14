@@ -148,8 +148,13 @@
     <string name="offline_section_settings">Einstellungen</string>
     <string name="offline_wifi_only">Nur über WLAN laden</string>
     <string name="offline_wifi_only_desc">Mobile Daten bleiben unangetastet</string>
-    <string name="offline_high_quality">Hohe Qualität</string>
-    <string name="offline_high_quality_desc">Etwa 2 MB pro Minute statt 1,2 MB</string>
+    <string name="offline_quality">Qualität</string>
+    <string name="offline_quality_normal">Normal</string>
+    <string name="offline_quality_high">Hoch</string>
+    <string name="offline_quality_lossless">Verlustfrei</string>
+    <string name="offline_quality_normal_desc">AAC 160 kbit/s, etwa 1,2 MB pro Minute</string>
+    <string name="offline_quality_high_desc">AAC 256 kbit/s aus Spotifys 320-kbit/s-Stream, etwa 2 MB pro Minute</string>
+    <string name="offline_quality_lossless_desc">FLAC, genau wie Spotifys verlustfreier Stream (bis 24 Bit), etwa 5 bis 10 MB pro Minute. Ohne Lautstärkeausgleich.</string>
     <string name="offline_prefer">Downloads auch online abspielen</string>
     <string name="offline_prefer_desc">Heruntergeladene Playlists spielen auch mit Verbindung vom Handy, das spart Daten. Ohne Verbindung tun sie das immer.</string>
     <string name="offline_parallel">Gleichzeitige Downloads</string>

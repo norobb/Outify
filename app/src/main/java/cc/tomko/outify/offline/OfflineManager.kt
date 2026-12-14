@@ -79,7 +79,7 @@ class OfflineManager @Inject constructor(
     data class Settings(
         val wifiOnly: Boolean = true,
         val parallel: Int = 2,
-        val highQuality: Boolean = true,
+        val quality: DownloadQuality = DownloadQuality.HIGH,
         val preferOffline: Boolean = false,
     )
 
@@ -89,7 +89,9 @@ class OfflineManager @Inject constructor(
     private fun readSettings() = Settings(
         wifiOnly = prefs.getBoolean("wifi_only", true),
         parallel = prefs.getInt("parallel", 2).coerceIn(1, MAX_PARALLEL),
-        highQuality = prefs.getBoolean("high_quality", true),
+        quality = prefs.getString("quality", null)?.let { DownloadQuality.fromName(it) }
+            // Before there were three: the old switch.
+            ?: if (prefs.getBoolean("high_quality", true)) DownloadQuality.HIGH else DownloadQuality.NORMAL,
         preferOffline = prefs.getBoolean("prefer_offline", false),
     )
 
@@ -98,7 +100,7 @@ class OfflineManager @Inject constructor(
         prefs.edit()
             .putBoolean("wifi_only", new.wifiOnly)
             .putInt("parallel", new.parallel)
-            .putBoolean("high_quality", new.highQuality)
+            .putString("quality", new.quality.name)
             .putBoolean("prefer_offline", new.preferOffline)
             .apply()
         _settings.value = new
@@ -493,7 +495,7 @@ class OfflineManager @Inject constructor(
                 val out = File(trackDir, next.uri.substringAfterLast(':'))
                 val file = runInterruptible {
                     try {
-                        downloader.download(next.uri, next.durationMs, _settings.value.highQuality, out) { p ->
+                        downloader.download(next.uri, next.durationMs, _settings.value.quality, out) { p ->
                             if (p - last >= 0.01f || p >= 1f) {
                                 last = p
                                 _active.update { map ->

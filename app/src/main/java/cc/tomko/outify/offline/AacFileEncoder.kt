@@ -16,10 +16,10 @@ import java.nio.ByteOrder
  */
 class AacFileEncoder(
     private val output: File,
-    val sampleRate: Int,
-    val channels: Int,
+    override val sampleRate: Int,
+    override val channels: Int,
     bitRate: Int,
-) : AutoCloseable {
+) : PcmSink {
     private val codec: MediaCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
     private val muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     private val info = MediaCodec.BufferInfo()
@@ -30,7 +30,7 @@ class AacFileEncoder(
     private val bytesPerFrame = 2 * channels
 
     /** Audio fed so far, in milliseconds. */
-    val durationMs: Long get() = framesIn * 1000L / sampleRate
+    override val durationMs: Long get() = framesIn * 1000L / sampleRate
 
     /** Scratch for float to 16-bit conversion. */
     private var pcm16 = ByteArray(0)
@@ -47,7 +47,7 @@ class AacFileEncoder(
     }
 
     /** 32-bit float little-endian PCM. */
-    fun writeFloat(data: ByteArray, length: Int) {
+    override fun writeFloat(data: ByteArray, length: Int) {
         val samples = length / 4
         if (pcm16.size < samples * 2) pcm16 = ByteArray(samples * 2)
         if (floats.size < samples) floats = FloatArray(samples)
@@ -64,7 +64,7 @@ class AacFileEncoder(
     }
 
     /** 16-bit signed little-endian PCM. */
-    fun write16(data: ByteArray, length: Int) {
+    override fun write16(data: ByteArray, length: Int) {
         var offset = 0
         while (offset < length) {
             val index = codec.dequeueInputBuffer(10_000)
@@ -91,7 +91,7 @@ class AacFileEncoder(
     private fun presentationUs(): Long = framesIn * 1_000_000L / sampleRate
 
     /** Flushes the encoder and closes the file; throws when the file is not a valid one. */
-    fun finish() {
+    override fun finish() {
         if (finished) return
         finished = true
         try {

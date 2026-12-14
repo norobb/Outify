@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.R
+import cc.tomko.outify.offline.DownloadQuality
 import cc.tomko.outify.offline.OfflineCollectionProgress
 import cc.tomko.outify.offline.OfflineManager
 import cc.tomko.outify.ui.components.PreferenceEntry
@@ -247,12 +248,42 @@ fun DownloadsScreen(
                     )
                 }
                 entry {
-                    SwitchPreferenceEntry(
-                        title = { Text(stringResource(R.string.offline_high_quality)) },
-                        description = stringResource(R.string.offline_high_quality_desc),
+                    val qualities = DownloadQuality.entries
+                    PreferenceEntry(
+                        title = { Text(stringResource(R.string.offline_quality)) },
+                        description = stringResource(
+                            when (settings.quality) {
+                                DownloadQuality.NORMAL -> R.string.offline_quality_normal_desc
+                                DownloadQuality.HIGH -> R.string.offline_quality_high_desc
+                                DownloadQuality.LOSSLESS -> R.string.offline_quality_lossless_desc
+                            }
+                        ),
                         icon = { Icon(Icons.Default.HighQuality, contentDescription = null) },
-                        isChecked = settings.highQuality,
-                        onCheckedChange = { on -> viewModel.updateSettings { it.copy(highQuality = on) } },
+                        content = {
+                            SingleChoiceSegmentedButtonRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 8.dp)
+                            ) {
+                                qualities.forEachIndexed { index, quality ->
+                                    SegmentedButton(
+                                        selected = settings.quality == quality,
+                                        onClick = { viewModel.updateSettings { it.copy(quality = quality) } },
+                                        shape = SegmentedButtonDefaults.itemShape(index, qualities.size),
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                when (quality) {
+                                                    DownloadQuality.NORMAL -> R.string.offline_quality_normal
+                                                    DownloadQuality.HIGH -> R.string.offline_quality_high
+                                                    DownloadQuality.LOSSLESS -> R.string.offline_quality_lossless
+                                                }
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        },
                     )
                 }
                 entry {

@@ -45,9 +45,9 @@ class SoloistTrackDownloader(
     private val data get() = File(home, "data")
     private val fifo get() = File(home, "pcm")
 
-    /** Fresh copy of the main session, once per download run. */
+    /** The quality the fresh copy of the main session was set up for (once per run). */
     @Volatile
-    private var prepared = false
+    private var prepared: DownloadQuality? = null
 
     override fun cancel() {
         cancelled = true
@@ -57,7 +57,7 @@ class SoloistTrackDownloader(
     override fun download(
         uri: String,
         durationMs: Long,
-        highQuality: Boolean,
+        quality: DownloadQuality,
         output: File,
         progress: (Float) -> Unit,
     ): File {
@@ -66,15 +66,15 @@ class SoloistTrackDownloader(
         if (!SoloistRuntime.binary(context).exists()) throw DownloadException("Soloist is not installed yet")
         val key = SoloistRuntime.key(context)
         if (key.isEmpty()) throw DownloadException("No Soloist API key")
-        if (!prepared) {
-            prepare(key, highQuality)
-            prepared = true
+        if (prepared != quality) {
+            prepare(key, quality)
+            prepared = quality
         }
         SoloistRuntime.writeResolver(context, home)
         fifo.delete()
         Os.mkfifo(fifo.path, 0x180) // 0600
 
-        val target = File(output.parentFile, output.name + ".m4a")
+        val target = File(output.parentFile, output.name + "." + quality.extension)
         val part = File(target.path + ".part")
         part.delete()
 
@@ -96,7 +96,6 @@ class SoloistTrackDownloader(
         // not shown as playback anywhere and never takes the active device (guard.c).
         builder.environment()["SQ_BLOCK_HOSTS"] = "dealer"
 
-        val bitRate = if (highQuality) 256_000 else 160_000
         val stream = Recording()
 
         val started = builder.start()
@@ -116,7 +115,7 @@ class SoloistTrackDownloader(
             }
         }
         val reader = thread(name = "soloist-dl-$slot", isDaemon = true) {
-            stream.read(fifo, part, bitRate, durationMs, progress, onError = { started.destroyForcibly() })
+            stream.read(fifo, part, quality, durationMs, progress, onError = { started.destroyForcibly() })
         }
 
         var finished = false
@@ -175,14 +174,14 @@ class SoloistTrackDownloader(
 
     /** The PCM coming over the FIFO, encoded as it arrives. Written by the reader thread. */
     private class Recording {
-        @Volatile var encoder: AacFileEncoder? = null
+        @Volatile var encoder: PcmSink? = null
         @Volatile var error: Throwable? = null
         @Volatile var formatChanged = false
 
         fun read(
             fifo: File,
             part: File,
-            bitRate: Int,
+            quality: DownloadQuality,
             durationMs: Long,
             progress: (Float) -> Unit,
             onError: () -> Unit,
@@ -210,7 +209,7 @@ class SoloistTrackDownloader(
                                 float = b.int == 2
                                 val current = encoder
                                 if (current == null) {
-                                    encoder = AacFileEncoder(part, rate, channels, bitRate)
+                                    encoder = PcmSink.create(quality, part, rate, channels)
                                 } else if (current.sampleRate != rate || current.channels != channels) {
                                     formatChanged = true
                                 }
@@ -250,7 +249,7 @@ class SoloistTrackDownloader(
      * Copies the signed-in session of the main Soloist into this slot and stores
      * the API key for this data dir (Soloist binds the stored key to it).
      */
-    private fun prepare(key: String, highQuality: Boolean) {
+    private fun prepare(key: String, quality: DownloadQuality) {
         val main = File(SoloistRuntime.home(context), "data")
         if (!File(main, ".device_id").exists()) throw DownloadException("Soloist has not been set up yet")
         home.mkdirs()
@@ -264,7 +263,7 @@ class SoloistTrackDownloader(
         File(data, "cache/Storage").deleteRecursively()
         File(home, "cache").deleteRecursively()
         File(home, "cache").mkdirs()
-        setBitrate(highQuality)
+        setQuality(quality)
 
         val builder = ProcessBuilder(
             SoloistRuntime.command(context, SoloistRuntime.home(context)) +
@@ -281,25 +280,29 @@ class SoloistTrackDownloader(
         }
     }
 
-    /** Streaming quality of the recording Soloist (Spotify's "very high" is 4, "high" 3). */
-    private fun setBitrate(highQuality: Boolean) {
-        val level = if (highQuality) 4 else 3
+    /**
+     * Streaming quality of the recording Soloist (Spotify's levels: 3 high, 4 very
+     * high, 6 lossless up to 24 bit). Lossless turns volume normalization off, so
+     * the samples stay exactly as Spotify's FLAC decodes.
+     */
+    private fun setQuality(quality: DownloadQuality) {
         File(data, "settings/Users").listFiles()?.forEach { user ->
             val prefs = File(user, "prefs")
-            val lines = if (prefs.exists()) prefs.readLines().filterNot {
+            val keep = if (prefs.exists()) prefs.readLines().filterNot {
                 it.startsWith("audio.play_bitrate_enumeration=") ||
-                    it.startsWith("audio.play_bitrate_non_metered_enumeration=")
+                    it.startsWith("audio.play_bitrate_non_metered_enumeration=") ||
+                    it.startsWith("audio.normalize_v2=")
             } else emptyList()
-            prefs.writeText(
-                (lines + "audio.play_bitrate_enumeration=$level" +
-                    "audio.play_bitrate_non_metered_enumeration=$level").joinToString("\n") + "\n"
-            )
+            val lines = keep + "audio.play_bitrate_enumeration=${quality.soloistLevel}" +
+                "audio.play_bitrate_non_metered_enumeration=${quality.soloistLevel}" +
+                listOfNotNull(if (quality == DownloadQuality.LOSSLESS) "audio.normalize_v2=false" else null)
+            prefs.writeText(lines.joinToString("\n") + "\n")
         }
     }
 
     /** Next run takes a fresh copy of the session. */
     fun reset() {
-        prepared = false
+        prepared = null
     }
 
     companion object {
