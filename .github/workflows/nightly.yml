@@ -1,8 +1,7 @@
 name: Android Nightly
 
 on:
-  schedule:
-    - cron: "0 2 * * *"
+  # Fork: no nightly schedule, only started by hand (Actions -> Run workflow).
   workflow_dispatch:
 
 jobs:
