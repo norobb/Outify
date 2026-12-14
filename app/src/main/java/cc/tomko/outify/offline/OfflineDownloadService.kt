@@ -17,7 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -32,6 +32,7 @@ class OfflineDownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var run: Job? = null
+    @Volatile
     private var total = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -58,10 +59,14 @@ class OfflineDownloadService : Service() {
         }
         if (run?.isActive != true) {
             run = scope.launch {
-                val updates = launch {
-                    offline.status.collectLatest { status ->
+                // At most once a second (a StateFlow drops what a slow collector misses) and off
+                // the main thread: progress changes many
+                // times a second with several songs recording, and the UI must stay smooth.
+                val updates = launch(kotlinx.coroutines.Dispatchers.Default) {
+                    offline.status.collect { status ->
                         total = maxOf(total, status.pending)
                         manager.notify(NOTIFICATION_ID, notification(status))
+                        delay(1_000)
                     }
                 }
                 try {
@@ -100,14 +105,15 @@ class OfflineDownloadService : Service() {
             }
             val remaining = status.pending
             val done = (total - remaining).coerceAtLeast(0)
-            val current = status.active.firstOrNull()
+            val current = status.active.maxByOrNull { it.progress }
             setContentText(
                 current?.let { getString(R.string.offline_notification_text, it.name, remaining) }
                     ?: getString(R.string.offline_notification_preparing)
             )
-            // Whole tracks done plus how far the running ones are.
-            val partial = status.active.sumOf { it.progress.toDouble() }
-            if (total > 0) setProgress(1000, (((done + partial) / total) * 1000).toInt().coerceIn(0, 1000), false)
+            if (total > 0) setSubText(getString(R.string.offline_notification_overall, done, total))
+            // The bar follows the song being recorded: over a whole long queue it would
+            // sit near 0 % for hours (one song of 275 is 0.4 %).
+            if (current != null) setProgress(1000, (current.progress * 1000).toInt().coerceIn(0, 1000), false)
             else setProgress(0, 0, true)
         }
         .build()
