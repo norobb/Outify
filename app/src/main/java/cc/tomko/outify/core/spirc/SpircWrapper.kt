@@ -64,7 +64,6 @@ class SpircWrapper @Inject constructor(
     private val json: Json,
     val connectPlayback: ConnectPlaybackMonitor,
     private val offlinePlaybackProvider: dagger.Lazy<OfflinePlayback>,
-    private val smartShuffle: dagger.Lazy<cc.tomko.outify.playback.SmartShuffle>,
 ) : ISpircWrapper {
     /** Downloaded tracks, played without Spotify; see [OfflinePlayback]. */
     val offline: OfflinePlayback get() = offlinePlaybackProvider.get()
@@ -108,8 +107,24 @@ class SpircWrapper @Inject constructor(
 
     val isUsableFlow: StateFlow<Boolean> = _isUsable.asStateFlow()
 
+    /** Mirrors the autoplay setting so native calls don't have to suspend on DataStore. */
+    @Volatile
+    private var autoplayEnabled = true
+
     init {
         connectPlayback.start(isUsableFlow)
+        // Spotify's ProductInfo packet replaces all session attributes (librespot core/session.rs),
+        // so the autoplay attribute is re-applied on every setting change and track change;
+        // librespot reads it on load and when fewer than two tracks are left.
+        scope.launch {
+            kotlinx.coroutines.flow.combine(
+                settingsRepository.autoplay,
+                playbackStateHolder.state.map { it.currentAudio?.uri }.distinctUntilChanged(),
+            ) { enabled, _ -> enabled }.collect { enabled ->
+                autoplayEnabled = enabled
+                if (_isUsable.value) applyAutoplay(enabled)
+            }
+        }
         scope.launch {
             playbackStateHolder.state.map { it.owner to (it.currentAudio != null) }
                 .distinctUntilChanged()
@@ -227,7 +242,27 @@ class SpircWrapper @Inject constructor(
         _isUsable.value = state.isUsable
         if (!state.isUsable) connectPlayback.clear()
         // Spotify's attribute push at login would otherwise decide continuous playback.
-        if (state == SpircState.Ready) scope.launch { applyAutoplay(settingsRepository.autoplay.first()) }
+        if (state == SpircState.Ready) applyAutoplay(autoplayEnabled)
+    }
+
+    /**
+     * For entry points that may cold-start the process (voice, launcher shortcut): waits until
+     * Spirc is ready instead of dropping the command, and never lets it crash the process.
+     */
+    fun runWhenUsable(tag: String, block: suspend () -> Unit) {
+        scope.launch(Dispatchers.IO) {
+            if (withTimeoutOrNull(30_000) { isUsableFlow.first { it } } == null) {
+                Log.w(TAG, "$tag: Spirc not ready in time")
+                return@launch
+            }
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "$tag failed", e)
+            }
+        }
     }
 
     /** An older native library (built before setAutoplay existed) must not crash the app. */
@@ -236,28 +271,6 @@ class SpircWrapper @Inject constructor(
     } catch (e: UnsatisfiedLinkError) {
         Log.w(TAG, "native library lacks setAutoplay; rebuild librespot-ffi", e)
         false
-    }
-
-    /**
-     * Replaces librespot's plain Fisher-Yates order with [SmartShuffle] once the shuffled
-     * load (or toggle) has settled on its first track. Local playback only: remote queues
-     * cannot be rewritten.
-     */
-    private fun applySmartShuffle(contextUri: String?, previousTrack: String?) {
-        val context = contextUri ?: OutifyUri.Liked.toUriString()
-        scope.launch(Dispatchers.IO) {
-            if (!settingsRepository.smartShuffle.first()) return@launch
-            val first = withTimeoutOrNull(15_000) {
-                playbackStateHolder.state.map { it.currentAudio?.uri }
-                    .first { it != null && it != previousTrack && it.startsWith("spotify:track:") }
-            } ?: return@launch
-            val order = runCatching { smartShuffle.get().orderFor(context, first) }
-                .onFailure { Log.w(TAG, "smart shuffle failed for $context", it) }
-                .getOrNull() ?: return@launch
-            if (playbackStateHolder.state.value.currentAudio?.uri != first) return@launch
-            if (connectPlayback.snapshot.value?.isLocal != true) return@launch
-            Spirc.setQueue(order.toTypedArray(), first)
-        }
     }
 
     @Synchronized
@@ -416,6 +429,7 @@ class SpircWrapper @Inject constructor(
 
             makeThisDeviceActive()
             startForegroundPlaybackService()
+            applyAutoplay(autoplayEnabled)
             Spirc.load(context?.toUriString(), playingTrackUri?.toUriString())
                 .also { watchAudioKey() }
         }
@@ -471,18 +485,9 @@ class SpircWrapper @Inject constructor(
         }
 
         if (!requireReady("shuffle")) return false
-        return Spirc.shuffle(enabled).also { ok ->
-            if (ok && enabled) scope.launch {
-                // The current track stays; only what follows is reordered.
-                val current = playbackStateHolder.state.value.currentAudio?.uri ?: return@launch
-                val context = settingsRepository.lastContextUri.first() ?: return@launch
-                val order = runCatching { smartShuffle.get().orderFor(context, current) }.getOrNull()
-                if (order != null && settingsRepository.smartShuffle.first() &&
-                    playbackStateHolder.state.value.currentAudio?.uri == current &&
-                    connectPlayback.snapshot.value?.isLocal == true
-                ) Spirc.setQueue(order.toTypedArray(), current)
-            }
-        }
+        // shortcut: smart shuffle only for offline playback; streaming order lives in librespot's
+        // connect state (submodule) and setQueue cannot replace it without breaking context indices.
+        return Spirc.shuffle(enabled)
     }
 
     /**
@@ -537,11 +542,8 @@ class SpircWrapper @Inject constructor(
 
             makeThisDeviceActive()
             startForegroundPlaybackService()
-            val previous = playbackStateHolder.state.value.currentAudio?.uri
-            Spirc.shuffleLoad(uri).also {
-                watchAudioKey()
-                if (it) applySmartShuffle(uri, previous)
-            }
+            applyAutoplay(autoplayEnabled)
+            Spirc.shuffleLoad(uri).also { watchAudioKey() }
         }
     }
 

@@ -10,6 +10,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
@@ -37,6 +38,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -152,21 +155,29 @@ class MediaLibrarySessionCallback @Inject constructor(
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
-        val all = when {
-            parentId == PlaybackService.ROOT -> getRootChildren()
-            parentId == HOME -> getHome()
-            parentId == SUGGESTED -> getSuggested()
-            parentId == PlaybackService.PLAYLIST -> getPlaylists()
-            parentId == PlaybackService.LIKED -> getLikedTracks(page, pageSize)
-            parentId == PlaybackService.RECENT -> getRecentTracks()
-            parentId.startsWith("spotify:album:") -> getAlbumTracks(parentId)
-            parentId.startsWith("spotify:artist:") -> getArtistPage(parentId)
-            parentId.contains(":playlist:") -> getPlaylistTracks(parentId)
+        // Legacy browsers (Android Auto) ask without paging, i.e. pageSize = Int.MAX_VALUE.
+        val size = pageSize.coerceIn(1, MAX_PAGE)
+        val from = page.toLong() * size
+        if (from > Int.MAX_VALUE) return@future LibraryResult.ofItemList(emptyList(), params)
+        val offset = from.toInt()
+        // Track lists are cut before their metadata is resolved; short folder lists after.
+        val items = when {
+            parentId == PlaybackService.ROOT -> getRootChildren().window(offset, size)
+            parentId == HOME -> getHome().window(offset, size)
+            parentId == SUGGESTED -> getSuggested().window(offset, size)
+            parentId == PlaybackService.PLAYLIST -> getPlaylists(offset, size)
+            parentId == PlaybackService.LIKED -> getLikedTracks(offset, size)
+            parentId == PlaybackService.RECENT -> getRecentTracks().window(offset, size)
+            parentId.startsWith("spotify:album:") ->
+                tracksOf(albumHelper.getAlbumMetadata(parentId)?.tracks.orEmpty().window(offset, size), parentId)
+            parentId.startsWith("spotify:artist:") -> getArtistPage(parentId).window(offset, size)
+            parentId.contains(":playlist:") -> tracksOf(
+                playlistHelper.getPlaylistMetadata(parentId)?.contents.orEmpty().map { it.uri }.window(offset, size),
+                parentId
+            )
             else -> emptyList()
         }
-        // Liked is already windowed by the database; everything else is cut here.
-        val paged = if (parentId == PlaybackService.LIKED) all else all.drop(page * pageSize).take(pageSize)
-        LibraryResult.ofItemList(paged, params)
+        LibraryResult.ofItemList(items, params)
     }
 
     override fun onGetItem(
@@ -188,8 +199,9 @@ class MediaLibrarySessionCallback @Inject constructor(
         query: String,
         params: MediaLibraryService.LibraryParams?
     ): ListenableFuture<LibraryResult<Void>> = future {
-        val count = search(query).size
-        session.notifySearchResultChanged(browser, query, count, params)
+        val count = cachedSearch(query).size
+        // Media3 answers legacy browsers synchronously from this call; keep it on the main thread.
+        withContext(Dispatchers.Main) { session.notifySearchResultChanged(browser, query, count, params) }
         LibraryResult.ofVoid()
     }
 
@@ -201,7 +213,8 @@ class MediaLibrarySessionCallback @Inject constructor(
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
-        LibraryResult.ofItemList(search(query).drop(page * pageSize).take(pageSize), params)
+        val size = pageSize.coerceIn(1, MAX_PAGE)
+        LibraryResult.ofItemList(cachedSearch(query).window((page.toLong() * size).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), size), params)
     }
 
     // The player mirrors Spotify's state, so "set items" means "load this context".
@@ -267,8 +280,8 @@ class MediaLibrarySessionCallback @Inject constructor(
                     .setArtworkUri(art?.toUri())
                     .setExtras(Bundle().apply {
                         // Android Auto content style: grid for browsable, list for playable.
-                        putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 2)
-                        putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1)
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
                     })
                     .build()
             )
@@ -299,8 +312,8 @@ class MediaLibrarySessionCallback @Inject constructor(
             .setMediaMetadata(it.mediaMetadata.buildUpon().setIsPlayable(true).build()).build()
     }.take(10)
 
-    private suspend fun getLikedTracks(page: Int, pageSize: Int): List<MediaItem> {
-        val ids = likedDao.getIdsWindow(pageSize, page * pageSize)
+    private suspend fun getLikedTracks(offset: Int, size: Int): List<MediaItem> {
+        val ids = likedDao.getIdsWindow(size, offset)
         return tracksOf(ids.map { "spotify:track:$it" }, OutifyUri.Liked.toUriString())
     }
 
@@ -308,9 +321,6 @@ class MediaLibrarySessionCallback @Inject constructor(
         val raw = spClient.getUserCollection("recent") ?: return emptyList()
         return tracksOf(extractTrackIds(raw).distinct().take(30).map { "spotify:track:$it" }, null)
     }
-
-    private suspend fun getAlbumTracks(uri: String): List<MediaItem> =
-        tracksOf(albumHelper.getAlbumMetadata(uri)?.tracks.orEmpty(), uri)
 
     /** Artist page: top tracks (playing inside the artist context), then albums and singles. */
     private suspend fun getArtistPage(uri: String): List<MediaItem> = coroutineScope {
@@ -326,17 +336,25 @@ class MediaLibrarySessionCallback @Inject constructor(
         tracksOf(artist.tracks.take(10), uri) + albums.awaitAll().filterNotNull()
     }
 
-    private suspend fun getPlaylistTracks(uri: String): List<MediaItem> =
-        tracksOf(playlistHelper.getPlaylistMetadata(uri)?.contents.orEmpty().map { it.uri }, uri)
-
-    private suspend fun getPlaylists(): List<MediaItem> = coroutineScope {
-        spClient.getRootlist().filter { it.contains(":playlist:") }.map { uri ->
+    private suspend fun getPlaylists(offset: Int, size: Int): List<MediaItem> = coroutineScope {
+        val limit = Semaphore(8)
+        spClient.getRootlist().filter { it.contains(":playlist:") }.window(offset, size).map { uri ->
             async {
-                val name = runCatching { playlistHelper.getPlaylistMetadata(uri)?.attributes?.name }.getOrNull()
+                val name = limit.withPermit {
+                    runCatching { playlistHelper.getPlaylistMetadata(uri)?.attributes?.name }.getOrNull()
+                }
                 folder(uri, name?.takeIf { it.isNotBlank() } ?: uri.substringAfterLast(':'))
             }
         }.awaitAll()
     }
+
+    /** onSearch only reports a count; the browser then pages through the same result. */
+    @Volatile
+    private var lastSearch: Pair<String, List<MediaItem>>? = null
+
+    private suspend fun cachedSearch(query: String): List<MediaItem> =
+        lastSearch?.takeIf { it.first == query }?.second
+            ?: search(query).also { lastSearch = query to it }
 
     /** Tracks and context are resolved in one batch; [ctx] lets a tapped track continue its list. */
     private suspend fun tracksOf(uris: List<String>, ctx: String?): List<MediaItem> =
@@ -381,6 +399,10 @@ class MediaLibrarySessionCallback @Inject constructor(
     companion object {
         const val HOME = "home"
         const val SUGGESTED = "suggested"
+        private const val MAX_PAGE = 200
+
+        private fun <T> List<T>.window(offset: Int, size: Int): List<T> =
+            if (offset >= this.size) emptyList() else subList(offset, minOf(this.size, offset + size))
     }
 }
 

@@ -9,7 +9,6 @@ import cc.tomko.outify.core.spirc.SpircWrapper
 import cc.tomko.outify.services.VoiceSearch
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
-import kotlin.concurrent.thread
 
 /**
  * Target of "play X on Outify" from Gemini / Google Assistant
@@ -24,7 +23,7 @@ class VoicePlayActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val query = intent.getStringExtra(SearchManager.QUERY)
         val extras = intent.extras
-        thread {
+        spirc.runWhenUsable("voice") {
             val hit = runCatching { VoiceSearch.resolve(spClient, query, extras) }.getOrNull()
             if (hit != null) spirc.load(OutifyUri.fromUriString(hit), null)
             else spirc.shuffleLoad(OutifyUri.Liked.toUriString())
