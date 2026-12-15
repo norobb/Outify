@@ -1,0 +1,42 @@
+package cc.tomko.outify.ui.viewmodel
+
+import java.text.Normalizer
+
+/**
+ * Orders search results the way the user probably means them:
+ * text relevance first, then taste (artist affinity from plays and likes), then Spotify's own order.
+ * Pure: no Android, no network, so it is unit-tested directly.
+ */
+object SearchRanker {
+    data class Candidate<T>(val item: T, val title: String, val artistIds: List<String>)
+
+    /** 0 = no match, 1 = all words contained, 2 = prefix, 3 = exact. */
+    fun textMatch(title: String, query: String): Int {
+        val t = normalize(title)
+        val q = normalize(query)
+        if (q.isEmpty()) return 0
+        return when {
+            t == q -> 3
+            t.startsWith(q) -> 2
+            q.split(' ').all { it in t } -> 1
+            else -> 0
+        }
+    }
+
+    fun score(c: Candidate<*>, index: Int, query: String, affinity: Map<String, Double>): Double {
+        val taste = c.artistIds.maxOfOrNull { affinity[it] ?: 0.0 } ?: 0.0
+        // Spotify's rank still matters: a far-down item needs a clear taste signal to jump up.
+        return textMatch(c.title, query) * 1.5 + taste - index * 0.35
+    }
+
+    fun <T> rank(items: List<Candidate<T>>, query: String, affinity: Map<String, Double>): List<T> =
+        items.withIndex()
+            .sortedByDescending { (i, c) -> score(c, i, query, affinity) }
+            .map { it.value.item }
+
+    private val nonWord = Regex("[^\\p{L}\\p{N} ]")
+    private val marks = Regex("\\p{M}+")
+    fun normalize(s: String): String =
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(marks, "")
+            .replace(nonWord, " ").replace(Regex("\\s+"), " ").trim()
+}

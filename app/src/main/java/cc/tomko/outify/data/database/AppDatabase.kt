@@ -52,8 +52,9 @@ import cc.tomko.outify.data.database.track.PlaylistTrackEntity
         ShowEntity::class,
         EpisodeEntity::class,
         ShowEpisodeCrossRef::class,
+        cc.tomko.outify.data.database.history.PlayHistoryEntity::class,
     ],
-    version = 27,
+    version = 28,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -71,6 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun showDao(): ShowDao
     abstract fun episodeDao(): EpisodeDao
     abstract fun showEpisodeDao(): ShowEpisodeDao
+    abstract fun playHistoryDao(): cc.tomko.outify.data.dao.PlayHistoryDao
 
     companion object {
         @Volatile
@@ -270,6 +272,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_27_28 = object : Migration(27, 28) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS play_history (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        uri TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        artistId TEXT NOT NULL,
+                        artistName TEXT NOT NULL,
+                        imageUrl TEXT,
+                        durationMs INTEGER NOT NULL,
+                        playedAt INTEGER NOT NULL
+                    )
+                """.trimIndent()
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_play_history_playedAt ON play_history (playedAt)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_play_history_artistId ON play_history (artistId)")
+            }
+        }
+
         internal val COLLECTION_SESSION_CALLBACK = object : Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 // Process-local leases never survive a process restart.
@@ -296,6 +319,7 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_24_25,
                         MIGRATION_25_26,
                         MIGRATION_26_27,
+                        MIGRATION_27_28,
                     )
                     .addCallback(COLLECTION_SESSION_CALLBACK)
                     .build()

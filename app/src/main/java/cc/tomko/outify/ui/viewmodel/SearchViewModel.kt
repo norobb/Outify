@@ -70,6 +70,7 @@ class SearchViewModel @Inject constructor(
     private val json: Json,
     private val userProfile: UserProfile,
     private val collectionSessions: CollectionSessionState,
+    private val tasteProfile: cc.tomko.outify.data.repository.TasteProfile,
 ) : ViewModel() {
     private val queryFlow = MutableStateFlow("")
 
@@ -136,20 +137,21 @@ class SearchViewModel @Inject constructor(
                         return@collectLatest
                     }
 
-                    _results.value = listOf(
-                        SearchUiModel.SectionHeader(R.string.search_section_tracks),
-                        SearchUiModel.SkeletonItem(0),
-                        SearchUiModel.SectionHeader(R.string.search_section_artists),
-                        SearchUiModel.SkeletonItem(1),
-                        SearchUiModel.SectionHeader(R.string.search_section_albums),
-                        SearchUiModel.SkeletonItem(2),
-                        SearchUiModel.SectionHeader(R.string.search_section_playlists),
-                        SearchUiModel.SkeletonItem(3),
-                        SearchUiModel.SectionHeader(R.string.search_section_shows),
-                        SearchUiModel.SkeletonItem(4),
-                        SearchUiModel.SectionHeader(R.string.search_section_episodes),
-                        SearchUiModel.SkeletonItem(5),
+                    // "… podcast" puts shows/episodes first and searches them without the keyword.
+                    val (intentTypes, cleaned) = cc.tomko.outify.services.SearchIntent.detect(query)
+                    val podcast = intentTypes.startsWith("show")
+                    val podcastQuery = if (podcast) cleaned else query
+                    val music = listOf(
+                        R.string.search_section_tracks,
+                        R.string.search_section_artists,
+                        R.string.search_section_albums,
+                        R.string.search_section_playlists,
                     )
+                    val talk = listOf(R.string.search_section_shows, R.string.search_section_episodes)
+                    _results.value = (if (podcast) talk + music else music + talk)
+                        .flatMapIndexed { i, res ->
+                            listOf(SearchUiModel.SectionHeader(res), SearchUiModel.SkeletonItem(i))
+                        }
 
                     coroutineScope {
                         launch {
@@ -226,7 +228,7 @@ class SearchViewModel @Inject constructor(
 
                         launch {
                             searchSection(
-                                query,
+                                podcastQuery,
                                 lease,
                                 "show",
                                 R.string.search_section_shows
@@ -245,7 +247,7 @@ class SearchViewModel @Inject constructor(
 
                         launch {
                             searchSection(
-                                query,
+                                podcastQuery,
                                 lease,
                                 "episode",
                                 R.string.search_section_episodes
@@ -262,6 +264,7 @@ class SearchViewModel @Inject constructor(
                             }
                         }
                     }
+                    rankResults(query, podcast)
                 }
         }
     }
@@ -365,14 +368,15 @@ class SearchViewModel @Inject constructor(
     }
 
     private suspend fun searchSection(
-        query: String,
+        searchText: String,
         lease: CollectionLease,
         type: String,
         headerRes: Int,
         fetch: suspend (List<String>) -> List<SearchUiModel>,
     ) {
+        val query = queryFlow.value
         try {
-            val results = repository.searchByType(query, type)
+            val results = repository.searchByType(searchText, type)
             currentCoroutineContext().ensureActive()
             collectionSessions.ensureCurrent(lease)
             if (queryFlow.value != query) return
@@ -391,6 +395,67 @@ class SearchViewModel @Inject constructor(
                 replaceSkeleton(headerRes, emptyList())
             }
         }
+    }
+
+    /**
+     * Once every section has arrived: sort items by relevance + taste, order the sections by
+     * how well they match, and lift the single best hit into a "Top result" section.
+     */
+    private suspend fun rankResults(query: String, podcast: Boolean) {
+        val affinity = runCatching { tasteProfile.artistAffinity() }.getOrDefault(emptyMap())
+        if (queryFlow.value != query) return
+        _results.update { current ->
+            val sections = mutableListOf<Pair<SearchUiModel.SectionHeader, List<SearchUiModel>>>()
+            for (m in current) when (m) {
+                is SearchUiModel.SectionHeader -> sections += m to emptyList()
+                is SearchUiModel.SkeletonItem -> {}
+                else -> sections.lastOrNull()?.let { (h, items) -> sections[sections.lastIndex] = h to items + m }
+            }
+            if (sections.any { it.second.isEmpty() }) return@update current // still loading
+
+            val ranked = sections.map { (header, items) ->
+                val candidates = items.map { it.toCandidate() }
+                val sorted = SearchRanker.rank(candidates, query, affinity)
+                val talk = header.titleRes == R.string.search_section_shows ||
+                    header.titleRes == R.string.search_section_episodes
+                // Playlists match almost any query by name; they only lead when nothing else fits.
+                val bias = when {
+                    podcast && talk -> 10.0
+                    header.titleRes == R.string.search_section_playlists -> -1.5
+                    header.titleRes == R.string.search_section_episodes -> -0.5
+                    else -> 0.0
+                }
+                val best = sorted.take(3).withIndex().maxOfOrNull { (i, it) ->
+                    SearchRanker.score(it.toCandidate(), i, query, affinity)
+                } ?: Double.NEGATIVE_INFINITY
+                Triple(header, sorted, best + bias)
+            }.sortedByDescending { it.third }
+
+            val top = ranked.firstOrNull()?.second?.firstOrNull()
+                ?.takeIf { SearchRanker.textMatch(it.toCandidate().title, query) >= 1 }
+            buildList {
+                if (top != null) {
+                    add(SearchUiModel.SectionHeader(R.string.search_section_top))
+                    add(top)
+                }
+                ranked.forEach { (header, items, _) ->
+                    val rest = items.filter { it !== top }
+                    if (rest.isNotEmpty()) {
+                        add(header); addAll(rest)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun SearchUiModel.toCandidate(): SearchRanker.Candidate<SearchUiModel> = when (this) {
+        is SearchUiModel.TrackItem -> SearchRanker.Candidate(this, track.name, track.artists.map { it.id })
+        is SearchUiModel.ArtistItem -> SearchRanker.Candidate(this, artist.name, listOf(artist.id))
+        is SearchUiModel.AlbumItem -> SearchRanker.Candidate(this, album.name, album.artists.map { it.id })
+        is SearchUiModel.PlaylistItem -> SearchRanker.Candidate(this, playlist.attributes.name, emptyList())
+        is SearchUiModel.ShowItem -> SearchRanker.Candidate(this, show.name, emptyList())
+        is SearchUiModel.EpisodeItem -> SearchRanker.Candidate(this, episode.name, emptyList())
+        else -> SearchRanker.Candidate(this, "", emptyList())
     }
 
     private fun replaceSkeleton(headerRes: Int, items: List<SearchUiModel>) {
