@@ -107,6 +107,11 @@ object AppModule {
 
     @Provides
     @Singleton
+    fun providePlayHistoryDao(database: AppDatabase): cc.tomko.outify.data.dao.PlayHistoryDao =
+        database.playHistoryDao()
+
+    @Provides
+    @Singleton
     fun provideTrackDao(database: AppDatabase): TrackDao {
         return database.trackDao()
     }
