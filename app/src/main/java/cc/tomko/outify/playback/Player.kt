@@ -471,6 +471,12 @@ class Player @Inject constructor(
         }
     }
 
+    override fun handleSetMediaItems(
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long
+    ): ListenableFuture<*> = Futures.immediateVoidFuture() // handled by MediaLibrarySessionCallback
+
     override fun handlePrepare(): ListenableFuture<*> {
         // Nothing to do: spirc commands are gated on the runtime state, so a
         // prepare arriving during a rebuild is simply dropped.
@@ -519,6 +525,9 @@ class Player @Inject constructor(
             .add(COMMAND_SET_REPEAT_MODE)
             .add(COMMAND_SET_SHUFFLE_MODE)
             .add(COMMAND_STOP)
+            // Browsers (Android Auto) start playback via setMediaItems; the session callback loads the context.
+            .add(COMMAND_SET_MEDIA_ITEM)
+            .add(COMMAND_CHANGE_MEDIA_ITEMS)
 
         return builder.build()
     }

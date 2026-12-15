@@ -1,6 +1,8 @@
 package cc.tomko.outify.services
 
 import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.withContext
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
@@ -21,6 +23,20 @@ import cc.tomko.outify.core.model.CoverSize
 import cc.tomko.outify.core.model.Track
 import cc.tomko.outify.core.model.getCover
 import cc.tomko.outify.core.spirc.SpircController
+import cc.tomko.outify.core.spirc.SpircWrapper
+import cc.tomko.outify.core.home.NativeHomeFeedClient
+import cc.tomko.outify.core.model.OutifyUri
+import cc.tomko.outify.data.dao.LikedDao
+import cc.tomko.outify.data.metadata.AlbumMetadataHelper
+import cc.tomko.outify.data.metadata.Metadata
+import cc.tomko.outify.data.metadata.PlaylistMetadataHelper
+import cc.tomko.outify.data.metadata.TrackMetadataHelper
+import androidx.media3.common.C
+import com.google.common.util.concurrent.SettableFuture
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -36,6 +52,13 @@ class MediaLibrarySessionCallback @Inject constructor(
     @ApplicationContext private val context: Context,
     private val spClient: SpClient,
     private val spircController: SpircController,
+    private val spirc: SpircWrapper,
+    private val metadata: Metadata,
+    private val homeFeed: NativeHomeFeedClient,
+    private val trackHelper: TrackMetadataHelper,
+    private val albumHelper: AlbumMetadataHelper,
+    private val playlistHelper: PlaylistMetadataHelper,
+    private val likedDao: LikedDao,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -94,8 +117,15 @@ class MediaLibrarySessionCallback @Inject constructor(
         browser: MediaSession.ControllerInfo,
         params: MediaLibraryService.LibraryParams?
     ): ListenableFuture<LibraryResult<MediaItem>> {
+        // Android Auto asks for a "suggested" root (its recommendation row) and a "recent" root
+        // (resume what was playing) besides the normal browse root.
+        val rootId = when {
+            params?.isSuggested == true -> SUGGESTED
+            params?.isRecent == true -> PlaybackService.RECENT
+            else -> PlaybackService.ROOT
+        }
         val rootItem = MediaItem.Builder()
-            .setMediaId(PlaybackService.ROOT)
+            .setMediaId(rootId)
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setIsPlayable(false)
@@ -107,10 +137,8 @@ class MediaLibrarySessionCallback @Inject constructor(
             .build()
 
         val libraryParams = MediaLibraryService.LibraryParams.Builder()
-            .setExtras(Bundle().apply {
-                putBoolean("androidx.media3.session.LIBRARY_PARAM_KEY_RECENT", true)
-                putBoolean("androidx.media3.session.LIBRARY_PARAM_KEY_OFFLINE", false)
-            })
+            .setSuggested(params?.isSuggested == true)
+            .setRecent(params?.isRecent == true)
             .build()
 
         return Futures.immediateFuture(LibraryResult.ofItem(rootItem, libraryParams))
@@ -123,16 +151,22 @@ class MediaLibrarySessionCallback @Inject constructor(
         page: Int,
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?
-    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-        val children = when (parentId) {
-            PlaybackService.ROOT -> getRootChildren()
-            PlaybackService.PLAYLIST -> getPlaylists()
-            PlaybackService.LIKED -> getLikedTracks()
-            PlaybackService.RECENT -> getRecentTracks()
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+        val all = when {
+            parentId == PlaybackService.ROOT -> getRootChildren()
+            parentId == HOME -> getHome()
+            parentId == SUGGESTED -> getSuggested()
+            parentId == PlaybackService.PLAYLIST -> getPlaylists()
+            parentId == PlaybackService.LIKED -> getLikedTracks(page, pageSize)
+            parentId == PlaybackService.RECENT -> getRecentTracks()
+            parentId.startsWith("spotify:album:") -> getAlbumTracks(parentId)
+            parentId.startsWith("spotify:artist:") -> getArtistPage(parentId)
+            parentId.contains(":playlist:") -> getPlaylistTracks(parentId)
             else -> emptyList()
         }
-
-        return Futures.immediateFuture(LibraryResult.ofItemList(children, params))
+        // Liked is already windowed by the database; everything else is cut here.
+        val paged = if (parentId == PlaybackService.LIKED) all else all.drop(page * pageSize).take(pageSize)
+        LibraryResult.ofItemList(paged, params)
     }
 
     override fun onGetItem(
@@ -144,114 +178,215 @@ class MediaLibrarySessionCallback @Inject constructor(
         return if (item != null && item.mediaId == mediaId) {
             Futures.immediateFuture(LibraryResult.ofItem(item, null))
         } else {
-            Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_UNKNOWN))
+            Futures.immediateFuture(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
         }
     }
+
+    override fun onSearch(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        params: MediaLibraryService.LibraryParams?
+    ): ListenableFuture<LibraryResult<Void>> = future {
+        val count = search(query).size
+        session.notifySearchResultChanged(browser, query, count, params)
+        LibraryResult.ofVoid()
+    }
+
+    override fun onGetSearchResult(
+        session: MediaLibraryService.MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        query: String,
+        page: Int,
+        pageSize: Int,
+        params: MediaLibraryService.LibraryParams?
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+        LibraryResult.ofItemList(search(query).drop(page * pageSize).take(pageSize), params)
+    }
+
+    // The player mirrors Spotify's state, so "set items" means "load this context".
+    override fun onSetMediaItems(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = future {
+        mediaItems.firstOrNull()?.let { play(it) }
+        MediaSession.MediaItemsWithStartPosition(emptyList(), C.INDEX_UNSET, C.TIME_UNSET)
+    }
+
+    private suspend fun play(item: MediaItem) {
+        val request = item.requestMetadata
+        val target = if (request.searchQuery != null || request.extras != null && item.mediaId.isEmpty()) {
+            // Voice command (Gemini / Assistant); empty query → shuffle liked songs.
+            val uri = withContext(Dispatchers.IO) { VoiceSearch.resolve(spClient, request.searchQuery, request.extras) }
+            if (uri == null) {
+                withContext(Dispatchers.IO) { spirc.shuffleLoad(OutifyUri.Liked.toUriString()) }
+                return
+            }
+            uri.toTarget()
+        } else item.mediaId.toTarget()
+        val (context, track) = target ?: return
+        withContext(Dispatchers.IO) { spirc.load(context, track) }
+    }
+
+    /** "context#track" plays the track inside its context; a lone URI is its own context. */
+    private fun String.toTarget(): Pair<OutifyUri, OutifyUri?>? {
+        if (!contains(':')) return null
+        val (ctx, track) = if (contains('#')) substringBefore('#') to substringAfter('#') else this to null
+        return OutifyUri.fromUriString(ctx) to track?.let { OutifyUri.fromUriString(it) }
+    }
+
+    private fun <T> future(block: suspend () -> T): ListenableFuture<T> {
+        val result = SettableFuture.create<T>()
+        scope.launch(Dispatchers.IO) {
+            try {
+                result.set(block())
+            } catch (e: CancellationException) {
+                result.cancel(false)
+                throw e
+            } catch (e: Exception) {
+                Log.w("MediaLibrary", "Browse request failed", e)
+                result.setException(e)
+            }
+        }
+        return result
+    }
+
+    private fun folder(id: String, title: String, subtitle: String? = null, art: String? = null) =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setIsPlayable(false)
+                    .setIsBrowsable(true)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                    .setTitle(title)
+                    .setSubtitle(subtitle)
+                    .setArtworkUri(art?.toUri())
+                    .setExtras(Bundle().apply {
+                        // Android Auto content style: grid for browsable, list for playable.
+                        putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 2)
+                        putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1)
+                    })
+                    .build()
+            )
+            .build()
 
     private fun getRootChildren(): List<MediaItem> = listOf(
-        MediaItem.Builder()
-            .setMediaId(PlaybackService.RECENT)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setIsPlayable(false)
-                    .setIsBrowsable(true)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                    .setTitle(context.getString(R.string.media_recently_played))
-                    .build()
-            )
-            .build(),
-        MediaItem.Builder()
-            .setMediaId(PlaybackService.LIKED)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setIsPlayable(false)
-                    .setIsBrowsable(true)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                    .setTitle(context.getString(R.string.common_liked_songs))
-                    .build()
-            )
-            .build(),
-        MediaItem.Builder()
-            .setMediaId(PlaybackService.PLAYLIST)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setIsPlayable(false)
-                    .setIsBrowsable(true)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                    .setTitle(context.getString(R.string.search_section_playlists))
-                    .build()
-            )
-            .build(),
+        folder(HOME, context.getString(R.string.media_recommended)),
+        folder(PlaybackService.RECENT, context.getString(R.string.media_recently_played)),
+        folder(PlaybackService.LIKED, context.getString(R.string.common_liked_songs)),
+        folder(PlaybackService.PLAYLIST, context.getString(R.string.search_section_playlists)),
     )
 
-    private fun getLikedTracks(): List<MediaItem> {
-        return try {
-            val result = spClient.getUserCollection("tracks") ?: return emptyList()
-            parseTracksFromSearchResult(result)
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
-
-    private fun getRecentTracks(): List<MediaItem> {
-        return try {
-            val result = spClient.getUserCollection("recent") ?: return emptyList()
-            parseTracksFromSearchResult(result)
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
-
-    private fun getPlaylists(): List<MediaItem> {
-        return try {
-            val rootlist = spClient.getRootlist() ?: return emptyList()
-            rootlist.mapIndexed { index, uri ->
-                val parts = uri.removePrefix("spotify:playlist:").split(":")
-                val playlistId = if (parts.isNotEmpty()) parts[0] else uri
-
-                MediaItem.Builder()
-                    .setMediaId("playlist:$playlistId")
-                    .setMediaMetadata(
-                        MediaMetadata.Builder()
-                            .setIsPlayable(false)
-                            .setIsBrowsable(true)
-                            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                            .setTitle(context.getString(R.string.playlist_number, index + 1))
-                            .build()
-                    )
-                    .build()
+    private suspend fun getHome(): List<MediaItem> {
+        val feed = homeFeed.home(metadata.getCollectionSession())
+        val items = feed.recent + feed.pickedAlbums + feed.sections.flatMap { it.items }
+        return items.distinctBy { it.uri }.mapNotNull {
+            when (it.kind) {
+                "album", "playlist" -> folder(it.uri, it.title, it.subtitle, it.imageUrl)
+                "track" -> it.track?.toMediaItem(it.uri)
+                else -> null
             }
-        } catch (e: Exception) {
-            emptyList()
-        }
+        }.take(40)
     }
 
-    private fun parseTracksFromSearchResult(json: String): List<MediaItem> {
-        return try {
-            val trackIds = extractTrackIds(json)
-            trackIds.mapNotNull { trackId ->
-                try {
-                    val trackJson = spClient.getTrackData(trackId) ?: return emptyList()
-                    val track = kotlinx.serialization.json.Json.decodeFromString<Track>(trackJson)
-                    track.toMediaItem()
-                } catch (e: Exception) {
-                    null
+    /** The suggestion row cannot browse into folders, so every entry must be directly playable. */
+    private suspend fun getSuggested(): List<MediaItem> = getHome().map {
+        if (it.mediaMetadata.isPlayable == true) it else it.buildUpon()
+            .setMediaMetadata(it.mediaMetadata.buildUpon().setIsPlayable(true).build()).build()
+    }.take(10)
+
+    private suspend fun getLikedTracks(page: Int, pageSize: Int): List<MediaItem> {
+        val ids = likedDao.getIdsWindow(pageSize, page * pageSize)
+        return tracksOf(ids.map { "spotify:track:$it" }, OutifyUri.Liked.toUriString())
+    }
+
+    private suspend fun getRecentTracks(): List<MediaItem> {
+        val raw = spClient.getUserCollection("recent") ?: return emptyList()
+        return tracksOf(extractTrackIds(raw).distinct().take(30).map { "spotify:track:$it" }, null)
+    }
+
+    private suspend fun getAlbumTracks(uri: String): List<MediaItem> =
+        tracksOf(albumHelper.getAlbumMetadata(uri)?.tracks.orEmpty(), uri)
+
+    /** Artist page: top tracks (playing inside the artist context), then albums and singles. */
+    private suspend fun getArtistPage(uri: String): List<MediaItem> = coroutineScope {
+        val artist = metadata.getArtistMetadata(uri) ?: return@coroutineScope emptyList()
+        val albums = (artist.albums + artist.singles).take(20).map { albumUri ->
+            async {
+                albumHelper.getAlbumMetadata(albumUri)?.let {
+                    folder(albumUri, it.name, it.date.year?.toString(),
+                        it.getCover(CoverSize.LARGE)?.let { c -> ALBUM_COVER_URL + c.uri })
                 }
             }
-        } catch (e: Exception) {
-            emptyList()
         }
+        tracksOf(artist.tracks.take(10), uri) + albums.awaitAll().filterNotNull()
     }
 
-    private fun extractTrackIds(json: String): List<String> {
-        val regex = Regex("""spotify:track:([a-zA-Z0-9]+)""")
-        return regex.findAll(json).map { it.groupValues[1] }.toList()
+    private suspend fun getPlaylistTracks(uri: String): List<MediaItem> =
+        tracksOf(playlistHelper.getPlaylistMetadata(uri)?.contents.orEmpty().map { it.uri }, uri)
+
+    private suspend fun getPlaylists(): List<MediaItem> = coroutineScope {
+        spClient.getRootlist().filter { it.contains(":playlist:") }.map { uri ->
+            async {
+                val name = runCatching { playlistHelper.getPlaylistMetadata(uri)?.attributes?.name }.getOrNull()
+                folder(uri, name?.takeIf { it.isNotBlank() } ?: uri.substringAfterLast(':'))
+            }
+        }.awaitAll()
+    }
+
+    /** Tracks and context are resolved in one batch; [ctx] lets a tapped track continue its list. */
+    private suspend fun tracksOf(uris: List<String>, ctx: String?): List<MediaItem> =
+        trackHelper.getTrackMetadata(uris.filter { it.startsWith("spotify:track:") })
+            .map { it.toMediaItem(ctx?.let { c -> "$c#${it.uri}" } ?: it.uri) }
+
+    private suspend fun search(query: String): List<MediaItem> {
+        val uris = spClient.search(query, "track,artist,album,playlist").distinct()
+        val tracks = tracksOf(uris.filter { it.startsWith("spotify:track:") }.take(15), null)
+        val albums = coroutineScope {
+            uris.filter { it.startsWith("spotify:album:") }.take(8).map { uri ->
+                async {
+                    albumHelper.getAlbumMetadata(uri)?.let {
+                        folder(uri, it.name, it.artists.joinToString { a -> a.name },
+                            it.getCover(CoverSize.LARGE)?.let { c -> ALBUM_COVER_URL + c.uri })
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        val playlists = coroutineScope {
+            uris.filter { it.contains(":playlist:") }.take(8).map { uri ->
+                async {
+                    playlistHelper.getPlaylistMetadata(uri)?.let { folder(uri, it.attributes.name) }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        val artists = coroutineScope {
+            uris.filter { it.startsWith("spotify:artist:") }.take(5).map { uri ->
+                async {
+                    runCatching { metadata.getArtistMetadata(uri) }.getOrNull()?.let {
+                        folder(uri, it.name, art = it.getCover(CoverSize.LARGE)?.let { c -> ALBUM_COVER_URL + c.uri })
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        return artists + tracks + albums + playlists
+    }
+
+    private fun extractTrackIds(json: String): List<String> =
+        Regex("""spotify:track:([a-zA-Z0-9]+)""").findAll(json).map { it.groupValues[1] }.toList()
+
+    companion object {
+        const val HOME = "home"
+        const val SUGGESTED = "suggested"
     }
 }
 
-private fun Track.toMediaItem(isPlayable: Boolean = true, isBrowsable: Boolean = false) =
+private fun Track.toMediaItem(mediaId: String) =
     MediaItem.Builder()
-        .setMediaId(id)
+        .setMediaId(mediaId)
         .setUri(uri)
         .setMediaMetadata(
             MediaMetadata.Builder()
@@ -261,8 +396,8 @@ private fun Track.toMediaItem(isPlayable: Boolean = true, isBrowsable: Boolean =
                 .setAlbumTitle(album?.name)
                 .setArtworkUri(album?.getCover(CoverSize.LARGE)?.let { ALBUM_COVER_URL + it.uri }
                     ?.toUri())
-                .setIsPlayable(isPlayable)
-                .setIsBrowsable(isBrowsable)
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
                 .setMediaType(MEDIA_TYPE_MUSIC)
                 .build()
         )
