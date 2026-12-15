@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class PlaybackSettingViewModel @Inject constructor(
     val settingsRepository: SettingsRepository,
-    val spirc: SpircController
+    val spirc: SpircController,
+    private val spircWrapper: cc.tomko.outify.core.spirc.SpircWrapper,
 ) : ViewModel() {
     private val _needsRestart = MutableStateFlow(false)
     val needsRestart: StateFlow<Boolean> = _needsRestart
@@ -41,7 +42,7 @@ class PlaybackSettingViewModel @Inject constructor(
     fun setAutoplay(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAutoplay(enabled)
-            cc.tomko.outify.core.spirc.Spirc.setAutoplay(enabled)
+            spircWrapper.applyAutoplay(enabled)
         }
     }
 

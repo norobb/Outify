@@ -227,7 +227,15 @@ class SpircWrapper @Inject constructor(
         _isUsable.value = state.isUsable
         if (!state.isUsable) connectPlayback.clear()
         // Spotify's attribute push at login would otherwise decide continuous playback.
-        if (state == SpircState.Ready) scope.launch { Spirc.setAutoplay(settingsRepository.autoplay.first()) }
+        if (state == SpircState.Ready) scope.launch { applyAutoplay(settingsRepository.autoplay.first()) }
+    }
+
+    /** An older native library (built before setAutoplay existed) must not crash the app. */
+    fun applyAutoplay(enabled: Boolean): Boolean = try {
+        Spirc.setAutoplay(enabled)
+    } catch (e: UnsatisfiedLinkError) {
+        Log.w(TAG, "native library lacks setAutoplay; rebuild librespot-ffi", e)
+        false
     }
 
     /**
