@@ -34,6 +34,10 @@
         android:theme="@style/Theme.Material3Expressive"
         android:usesCleartextTraffic="false">
 
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
         <service
             android:name=".services.OAuthService"
             android:enabled="true"
@@ -97,6 +101,23 @@
         <!--        </service>-->
 
         <activity
+            android:name=".VoicePlayActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ShortcutPlayActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/title_activity_main"
@@ -107,6 +128,9 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -117,6 +141,7 @@
                 <data android:scheme="outify" />
                 <data android:host="auth_complete" />
                 <data android:host="auth_failed" />
+                <data android:host="search" />
 
                 <!-- Opening spotify URLs -->
                 <data android:scheme="spotify" />
@@ -195,6 +220,16 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/outify_playback_widget_info" />
+        </receiver>
+            <receiver
+            android:name=".ui.widgets.RecommendationsWidgetReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/outify_recommendations_widget_info" />
         </receiver>
     </application>
 </manifest>
