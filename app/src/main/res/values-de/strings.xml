@@ -170,4 +170,10 @@
     <string name="offline_library_count">%1$d von %2$d Songs heruntergeladen</string>
     <string name="bitrate_lossless">Verlustfrei (FLAC, mit Spotify Soloist)</string>
     <string name="offline_notification_overall">%1$d von %2$d</string>
+    <string name="settings_autoplay">Autoplay (Endlos-Modus)</string>
+    <string name="settings_autoplay_desc">Wenn ein Song, Album oder eine Playlist endet, läuft ähnliche Musik weiter wie bei Spotify</string>
+    <string name="settings_smart_shuffle">Smart Shuffle</string>
+    <string name="settings_smart_shuffle_desc">Zufallswiedergabe verteilt Songs desselben Künstlers und spielt kürzlich Gehörtes später</string>
+    <string name="search_section_profiles">Profile</string>
+    <string name="search_profile_followers">%1$d Follower</string>
 </resources>

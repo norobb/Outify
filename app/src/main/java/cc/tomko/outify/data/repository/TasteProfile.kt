@@ -68,6 +68,7 @@ class TasteProfile @Inject constructor(
     suspend fun totalMs(sinceMs: Long) = dao.totalMs(sinceMs)
     suspend fun playCount(sinceMs: Long) = dao.count(sinceMs)
     suspend fun playedTrackUris() = dao.playedTrackUris().toSet()
+    suspend fun recentTrackUris(sinceMs: Long) = dao.recentUris(sinceMs).toSet()
 
     companion object {
         const val MIN_PLAY_MS = 30_000L

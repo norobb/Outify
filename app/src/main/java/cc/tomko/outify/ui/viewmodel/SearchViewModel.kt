@@ -148,7 +148,7 @@ class SearchViewModel @Inject constructor(
                         R.string.search_section_playlists,
                     )
                     val talk = listOf(R.string.search_section_shows, R.string.search_section_episodes)
-                    _results.value = (if (podcast) talk + music else music + talk)
+                    _results.value = ((if (podcast) talk + music else music + talk) + R.string.search_section_profiles)
                         .flatMapIndexed { i, res ->
                             listOf(SearchUiModel.SectionHeader(res), SearchUiModel.SkeletonItem(i))
                         }
@@ -260,6 +260,26 @@ class SearchViewModel @Inject constructor(
                                             SearchUiModel.EpisodeItem(episode.uri, episode)
                                         }
                                         ?: emptyList()
+                                }
+                            }
+                        }
+
+                        launch {
+                            searchSection(
+                                query,
+                                lease,
+                                "user",
+                                R.string.search_section_profiles
+                            ) { uris ->
+                                withContext(Dispatchers.IO) {
+                                    uris.take(8).map { uri ->
+                                        async {
+                                            runCatching {
+                                                userProfile.getUserProfile(uri.substringAfterLast(':'))
+                                                    ?.let { json.decodeFromString<Profile>(it) }
+                                            }.getOrNull()?.let { SearchUiModel.ProfileItem(uri, it) }
+                                        }
+                                    }.awaitAll().filterNotNull()
                                 }
                             }
                         }
@@ -423,6 +443,7 @@ class SearchViewModel @Inject constructor(
                     podcast && talk -> 10.0
                     header.titleRes == R.string.search_section_playlists -> -1.5
                     header.titleRes == R.string.search_section_episodes -> -0.5
+                    header.titleRes == R.string.search_section_profiles -> -2.0
                     else -> 0.0
                 }
                 val best = sorted.take(3).withIndex().maxOfOrNull { (i, it) ->
@@ -455,6 +476,7 @@ class SearchViewModel @Inject constructor(
         is SearchUiModel.PlaylistItem -> SearchRanker.Candidate(this, playlist.attributes.name, emptyList())
         is SearchUiModel.ShowItem -> SearchRanker.Candidate(this, show.name, emptyList())
         is SearchUiModel.EpisodeItem -> SearchRanker.Candidate(this, episode.name, emptyList())
+        is SearchUiModel.ProfileItem -> SearchRanker.Candidate(this, profile.name.orEmpty(), emptyList())
         else -> SearchRanker.Candidate(this, "", emptyList())
     }
 
@@ -606,6 +628,11 @@ sealed class SearchUiModel {
     ) : SearchUiModel() {
         override val uri: String = "skeleton_$id"
     }
+
+    data class ProfileItem(
+        override val uri: String,
+        val profile: Profile
+    ) : SearchUiModel()
 
     data class TrackItem(
         override val uri: String,

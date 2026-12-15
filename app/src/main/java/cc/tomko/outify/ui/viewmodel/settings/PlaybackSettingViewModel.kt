@@ -35,6 +35,20 @@ class PlaybackSettingViewModel @Inject constructor(
     val lyricsFallbackEnabled: Flow<Boolean> =
         settingsRepository.lyricsFallbackEnabled
 
+    val autoplay: Flow<Boolean> = settingsRepository.autoplay
+    val smartShuffle: Flow<Boolean> = settingsRepository.smartShuffle
+
+    fun setAutoplay(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoplay(enabled)
+            cc.tomko.outify.core.spirc.Spirc.setAutoplay(enabled)
+        }
+    }
+
+    fun setSmartShuffle(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSmartShuffle(enabled) }
+    }
+
     fun setGaplessPlayback(enabled: Boolean) {
         viewModelScope.launch {
             _needsRestart.value = true

@@ -66,6 +66,29 @@ pub extern "system" fn Java_cc_tomko_outify_core_spirc_Spirc_setHidden(
     guard("Spirc.setHidden", (), || crate::spirc::set_hidden(hidden != 0));
 }
 
+/// Continuous playback: when a context (or a single tapped track) ends, librespot asks Spotify's
+/// autoplay service for similar tracks. `Session::autoplay()` reads this user attribute, so the
+/// app re-applies it after every login (Spotify's own attribute push would overwrite it).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_cc_tomko_outify_core_spirc_Spirc_setAutoplay(
+    _env: JNIEnv,
+    _this: JClass,
+    enabled: jboolean,
+) -> jboolean {
+    guard("Spirc.setAutoplay", 0, || {
+        let value = if enabled != 0 { "1" } else { "0" };
+        match crate::session::with_session(|session| {
+            session.set_user_attribute("autoplay", value);
+        }) {
+            Ok(()) => 1,
+            Err(e) => {
+                warn!("setAutoplay: no session: {e}");
+                0
+            }
+        }
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_cc_tomko_outify_core_spirc_Spirc_initializeSpirc(
     mut env: JNIEnv,
