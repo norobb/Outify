@@ -525,9 +525,9 @@ class Player @Inject constructor(
             .add(COMMAND_SET_REPEAT_MODE)
             .add(COMMAND_SET_SHUFFLE_MODE)
             .add(COMMAND_STOP)
-            // Browsers (Android Auto) start playback via setMediaItems; the session callback loads the context.
+            // Android Auto / Assistant play requests need it; the session callback loads the context
+            // and hands back no items, so no queue editing (COMMAND_CHANGE_MEDIA_ITEMS) is advertised.
             .add(COMMAND_SET_MEDIA_ITEM)
-            .add(COMMAND_CHANGE_MEDIA_ITEMS)
 
         return builder.build()
     }

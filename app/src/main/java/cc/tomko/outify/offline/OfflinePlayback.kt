@@ -41,8 +41,41 @@ class OfflinePlayback @Inject constructor(
     @ApplicationContext private val context: Context,
     private val stateHolder: PlaybackStateHolder,
     private val offline: OfflineManager,
+    settings: cc.tomko.outify.data.repository.SettingsRepository,
+    private val taste: cc.tomko.outify.data.repository.TasteProfile,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    @Volatile
+    private var smartShuffle = true
+
+    /** Tracks heard in the last three days, refreshed on every play() for [smartOrder]. */
+    @Volatile
+    private var recent: Set<String> = emptySet()
+
+    init {
+        scope.launch { settings.smartShuffle.collect { smartShuffle = it } }
+    }
+
+    /**
+     * ExoPlayer order that plays [startIndex] first and spreads each artist's tracks evenly
+     * over the rest (see [SmartShuffle]); null keeps ExoPlayer's plain random order.
+     */
+    private fun smartOrder(list: List<OfflineItem>, startIndex: Int): androidx.media3.exoplayer.source.ShuffleOrder? {
+        if (!smartShuffle || list.size < 3) return null
+        val rest = cc.tomko.outify.playback.SmartShuffle.order(
+            list.withIndex().filter { it.index != startIndex }.map {
+                cc.tomko.outify.playback.SmartShuffle.Item(
+                    it.index.toString(), it.value.audio.artists?.firstOrNull()?.id ?: it.value.uri
+                )
+            },
+            recent.mapNotNull { uri -> list.indexOfFirst { it.uri == uri }.takeIf { it >= 0 }?.toString() }.toSet(),
+            kotlin.random.Random.Default,
+        ).map { it.toInt() }
+        return androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(
+            (listOf(startIndex) + rest).toIntArray(), kotlin.random.Random.nextLong()
+        )
+    }
     private var player: ExoPlayer? = null
     private var items: Map<String, OfflineItem> = emptyMap()
     private var ticker: Job? = null
@@ -86,6 +119,9 @@ class OfflinePlayback @Inject constructor(
             list = offline.playableTrack(trackUri)?.let { listOf(it) } ?: list
         }
         if (list.isEmpty()) return false
+        recent = runCatching {
+            taste.recentTrackUris(System.currentTimeMillis() - java.util.concurrent.TimeUnit.DAYS.toMillis(3))
+        }.getOrDefault(emptySet())
         withContext(Dispatchers.Main.immediate) {
             val exo = ensurePlayer()
             items = list.associateBy { it.uri }
@@ -96,6 +132,7 @@ class OfflinePlayback @Inject constructor(
                 list.map { MediaItem.Builder().setMediaId(it.uri).setUri(Uri.fromFile(it.file)).build() },
                 start, 0L
             )
+            if (shuffle) smartOrder(list, start)?.let(exo::setShuffleOrder)
             exo.prepare()
             exo.playWhenReady = true
             stateHolder.playbackIntent.playByUser()
@@ -206,7 +243,10 @@ class OfflinePlayback @Inject constructor(
 
     fun seekTo(positionMs: Long): Boolean = onPlayer { it.seekTo(positionMs) }
 
-    fun setShuffle(enabled: Boolean): Boolean = onPlayer { it.shuffleModeEnabled = enabled }
+    fun setShuffle(enabled: Boolean): Boolean = onPlayer { exo ->
+        if (enabled) smartOrder(items.values.toList(), exo.currentMediaItemIndex)?.let(exo::setShuffleOrder)
+        exo.shuffleModeEnabled = enabled
+    }
 
     fun setRepeat(mode: RepeatMode): Boolean = onPlayer {
         it.repeatMode = when (mode) {

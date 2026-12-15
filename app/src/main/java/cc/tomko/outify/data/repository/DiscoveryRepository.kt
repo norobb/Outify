@@ -42,14 +42,17 @@ class DiscoveryRepository @Inject constructor(
     private val json: Json,
 ) {
     private val mutex = Mutex()
-    private var cached: Pair<Long, HomeSection?>? = null
+    private data class Cached(val account: String, val at: Long, val section: HomeSection)
+    private var cached: Cached? = null
 
-    suspend fun section(title: String, force: Boolean = false): HomeSection? = mutex.withLock {
-        cached?.takeIf { !force && System.currentTimeMillis() - it.first < TTL }?.let { return it.second }
+    /** Only real shelves are cached, per account: an empty first try (likes not synced yet) retries. */
+    suspend fun section(account: String, title: String, force: Boolean = false): HomeSection? = mutex.withLock {
+        cached?.takeIf { !force && it.account == account && System.currentTimeMillis() - it.at < TTL }
+            ?.let { return it.section }
         val result = runCatching { build(title) }
             .onFailure { if (it is CancellationException) throw it; Log.w(TAG, "discovery failed", it) }
             .getOrNull()
-        cached = System.currentTimeMillis() to result
+        cached = result?.let { Cached(account, System.currentTimeMillis(), it) }
         result
     }
 

@@ -746,7 +746,7 @@
     <string name="settings_autoplay">Autoplay (continuous)</string>
     <string name="settings_autoplay_desc">When a song, album or playlist ends, keep playing similar music like Spotify does</string>
     <string name="settings_smart_shuffle">Smart shuffle</string>
-    <string name="settings_smart_shuffle_desc">Shuffle spreads out songs by the same artist and saves recently heard songs for later</string>
+    <string name="settings_smart_shuffle_desc">For downloaded music: shuffle spreads out songs by the same artist and saves recently heard songs for later</string>
     <string name="search_section_profiles">Profiles</string>
     <string name="search_profile_followers">%1$d followers</string>
     <string name="recap_title">Your recap</string>

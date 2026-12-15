@@ -173,7 +173,7 @@
     <string name="settings_autoplay">Autoplay (Endlos-Modus)</string>
     <string name="settings_autoplay_desc">Wenn ein Song, Album oder eine Playlist endet, läuft ähnliche Musik weiter wie bei Spotify</string>
     <string name="settings_smart_shuffle">Smart Shuffle</string>
-    <string name="settings_smart_shuffle_desc">Zufallswiedergabe verteilt Songs desselben Künstlers und spielt kürzlich Gehörtes später</string>
+    <string name="settings_smart_shuffle_desc">Bei heruntergeladener Musik: Zufallswiedergabe verteilt Songs desselben Künstlers und spielt kürzlich Gehörtes später</string>
     <string name="search_section_profiles">Profile</string>
     <string name="search_profile_followers">%1$d Follower</string>
     <string name="recap_title">Dein Rückblick</string>

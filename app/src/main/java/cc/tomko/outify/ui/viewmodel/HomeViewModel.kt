@@ -158,8 +158,16 @@ class HomeViewModel @Inject constructor(
         loadDiscovery(force = true)
     }
 
+    private var discoveryAccount: String? = null
+
     private fun loadDiscovery(force: Boolean) = viewModelScope.launch {
-        discovery.value = discoveryRepository.section(appContext.getString(cc.tomko.outify.R.string.home_discovery), force)
+        val account = sessions.current.value?.session?.accountId ?: return@launch
+        // Another account must not see the previous one's shelf while its own loads.
+        if (account != discoveryAccount) discovery.value = null
+        discoveryAccount = account
+        discovery.value = discoveryRepository.section(
+            account, appContext.getString(cc.tomko.outify.R.string.home_discovery), force
+        )
     }
 
     fun retry() {
