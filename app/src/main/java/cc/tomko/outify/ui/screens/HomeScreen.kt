@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.NoAccounts
@@ -200,6 +201,19 @@ fun SharedTransitionScope.HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+
+                        item(key = "recap") {
+                            androidx.compose.material3.OutlinedCard(
+                                onClick = { backStack.add(Route.RecapScreen) },
+                                modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()
+                            ) {
+                                androidx.compose.material3.ListItem(
+                                    headlineContent = { Text(stringResource(R.string.recap_title)) },
+                                    supportingContent = { Text(stringResource(R.string.recap_teaser)) },
+                                    leadingContent = { Icon(Icons.Default.Insights, contentDescription = null) }
+                                )
+                            }
                         }
 
                         if (state.pickedAlbums.isNotEmpty() || state.refreshing) {

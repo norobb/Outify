@@ -339,6 +339,14 @@ fun SharedTransitionScope.NavigationRoot(
                 )
             }
 
+            entry<Route.RecapScreen> {
+                cc.tomko.outify.ui.screens.RecapScreen(
+                    viewModel = hiltViewModel(),
+                    onNavigateBack = { backStack.popKeepingRoot() },
+                    onOpenArtist = { backStack.add(Route.ArtistScreen(it)) }
+                )
+            }
+
             entry<Route.MiscSettings> {
                 val viewModel: MiscSettingsViewModel = hiltViewModel()
                 MiscSettingsScreen(
