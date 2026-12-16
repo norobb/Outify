@@ -142,9 +142,11 @@ class LibraryViewModel @Inject constructor(
                 }
             }
             .debounce(50)
+            // Kept while the view model lives: coming back to the library must not
+            // rebuild every playlist from the database again.
             .stateIn(
                 viewModelScope,
-                SharingStarted.WhileSubscribed(5000),
+                SharingStarted.Lazily,
                 emptyList()
             )
 
@@ -228,9 +230,13 @@ class LibraryViewModel @Inject constructor(
         )
     }.stateIn(
         viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
+        SharingStarted.Lazily,
         LibraryState()
     )
+
+    fun cachedArtworkUrl(uri: String): String? = artworkCache[uri]
+
+    fun cachedAuthors(uri: String): List<Profile> = authorsCache[uri].orEmpty()
 
     suspend fun getArtworkUrl(playlist: Playlist): String? {
         artworkCache[playlist.uri]?.let { return it }

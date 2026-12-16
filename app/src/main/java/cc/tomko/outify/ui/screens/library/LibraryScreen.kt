@@ -823,13 +823,14 @@ private fun PlaylistRowContent(
     viewModel: LibraryViewModel,
     onMovePlaylist: (String, String?) -> Unit,
 ) {
-    val artworkUrl by produceState<String?>(null, playlist.uri) {
+    // Start from what is already known: without it every row composed empty and
+    // then again with artwork and avatars, a second burst of work on each visit.
+    val artworkUrl by produceState(viewModel.cachedArtworkUrl(playlist.uri), playlist.uri) {
         value = viewModel.getArtworkUrl(playlist)
     }
-    val authors by produceState<List<cc.tomko.outify.core.model.Profile>>(
-        emptyList(),
-        playlist.uri
-    ) { value = viewModel.getAuthors(playlist).take(2) }
+    val authors by produceState(viewModel.cachedAuthors(playlist.uri).take(2), playlist.uri) {
+        value = viewModel.getAuthors(playlist).take(2)
+    }
 
     val startIndent = if (folderId != null) 32.dp else 12.dp
 
