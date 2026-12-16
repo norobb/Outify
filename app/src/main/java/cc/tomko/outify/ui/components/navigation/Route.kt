@@ -72,4 +72,8 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object DebugScreen : Route, NavKey
+
+    /** Outify's yearly / monthly listening recap ("Wrapped"). */
+    @Serializable
+    data object RecapScreen : Route, NavKey
 }

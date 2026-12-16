@@ -1,0 +1,124 @@
+package cc.tomko.outify.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import cc.tomko.outify.R
+import cc.tomko.outify.data.database.history.PlayCount
+import cc.tomko.outify.ui.components.SettingsScaffold
+import cc.tomko.outify.ui.components.SmartImage
+import cc.tomko.outify.ui.viewmodel.RecapPeriod
+import cc.tomko.outify.ui.viewmodel.RecapViewModel
+
+@Composable
+fun RecapScreen(
+    viewModel: RecapViewModel,
+    onNavigateBack: () -> Unit,
+    onOpenArtist: (String) -> Unit,
+) {
+    val state by viewModel.state.collectAsState()
+    SettingsScaffold(title = stringResource(R.string.recap_title), onNavigateBack = onNavigateBack) {
+        item {
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = state.period == RecapPeriod.YEAR,
+                    onClick = { viewModel.select(RecapPeriod.YEAR) },
+                    label = { Text(stringResource(R.string.recap_this_year)) })
+                FilterChip(
+                    selected = state.period == RecapPeriod.MONTH,
+                    onClick = { viewModel.select(RecapPeriod.MONTH) },
+                    label = { Text(stringResource(R.string.recap_last_30_days)) })
+            }
+        }
+        if (state.loading) {
+            item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp)) }
+            return@SettingsScaffold
+        }
+        if (state.plays == 0) {
+            item {
+                Text(
+                    stringResource(R.string.recap_empty),
+                    Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+            return@SettingsScaffold
+        }
+        item {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Stat(stringResource(R.string.recap_minutes), state.minutes.toString(), Modifier.weight(1f))
+                Stat(stringResource(R.string.recap_plays), state.plays.toString(), Modifier.weight(1f))
+            }
+        }
+        if (state.topArtists.isNotEmpty()) {
+            item { Heading(stringResource(R.string.recap_top_artists)) }
+            state.topArtists.forEachIndexed { i, a ->
+                item(key = "artist-${a.key}") {
+                    Entry(i, a, CircleShape) { onOpenArtist("spotify:artist:${a.key}") }
+                }
+            }
+        }
+        if (state.topTracks.isNotEmpty()) {
+            item { Heading(stringResource(R.string.recap_top_tracks)) }
+            state.topTracks.forEachIndexed { i, t ->
+                item(key = "track-${t.key}") { Entry(i, t, RoundedCornerShape(6.dp)) { viewModel.play(t.key) } }
+            }
+        }
+        if (state.topShows.isNotEmpty()) {
+            item { Heading(stringResource(R.string.recap_top_episodes)) }
+            state.topShows.forEachIndexed { i, s ->
+                item(key = "show-${s.key}") { Entry(i, s, RoundedCornerShape(6.dp)) { viewModel.play(s.key) } }
+            }
+        }
+        item {
+            Text(
+                stringResource(R.string.recap_source),
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, modifier: Modifier) {
+    Card(modifier) {
+        Column(Modifier.padding(16.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun Heading(text: String) =
+    Text(text, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+
+@Composable
+private fun Entry(index: Int, item: PlayCount, shape: androidx.compose.ui.graphics.Shape, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text("${index + 1}. ${item.name}") },
+        supportingContent = { Text(stringResource(R.string.recap_play_count, item.plays, item.totalMs / 60_000)) },
+        leadingContent = { SmartImage(url = item.imageUrl, imageSize = 48.dp, shape = shape) },
+        modifier = Modifier.clickable(onClick = onClick)
+    )
+}

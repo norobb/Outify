@@ -176,4 +176,16 @@
     <string name="settings_smart_shuffle_desc">Bei heruntergeladener Musik: Zufallswiedergabe verteilt Songs desselben Künstlers und spielt kürzlich Gehörtes später</string>
     <string name="search_section_profiles">Profile</string>
     <string name="search_profile_followers">%1$d Follower</string>
+    <string name="recap_title">Dein Rückblick</string>
+    <string name="recap_teaser">Deine Top-Künstler, Top-Songs und Hörzeit</string>
+    <string name="recap_this_year">Dieses Jahr</string>
+    <string name="recap_last_30_days">Letzte 30 Tage</string>
+    <string name="recap_minutes">Minuten gehört</string>
+    <string name="recap_plays">Wiedergaben</string>
+    <string name="recap_top_artists">Top-Künstler</string>
+    <string name="recap_top_tracks">Top-Songs</string>
+    <string name="recap_top_episodes">Top-Podcasts</string>
+    <string name="recap_play_count">%1$d× gehört · %2$d Min.</string>
+    <string name="recap_empty">Noch keine Daten. Outify zählt jeden Song, den du mindestens 30 Sekunden hörst.</string>
+    <string name="recap_source">Basiert auf dem, was du mit Outify auf diesem Gerät gehört hast. Spotifys eigenes Wrapped hat keine offizielle Schnittstelle für andere Apps.</string>
 </resources>
