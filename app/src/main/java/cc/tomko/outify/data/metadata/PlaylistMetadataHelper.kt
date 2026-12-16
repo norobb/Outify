@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,6 +33,10 @@ class PlaylistMetadataHelper @Inject constructor(
     private val json: Json,
     private val nativeMetadata: NativeMetadata
 ) {
+    /** When each playlist was last refreshed from Spotify by [observePlaylists]. */
+    private val lastRefresh = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val REFRESH_INTERVAL_MS = 10 * 60_000L
+
     /**
      * Retrieves a playlist by URI. If not present locally, fetches and persists.
      * Always tries to fetch remote to get latest revision and apply changes if available.
@@ -130,9 +135,14 @@ class PlaylistMetadataHelper @Inject constructor(
         Log.d("PlaylistMeta", "observePlaylists: cached.size=${cached.size} for ids=$playlistIds")
         emit(cached)
 
-        // background refresh
+        // Background refresh, at most every few minutes per playlist: the library
+        // subscribes again on every visit, and refetching (and re-storing) every
+        // playlist each time flooded the screen with database updates.
+        val now = System.currentTimeMillis()
+        val due = uris.filter { now - (lastRefresh[it] ?: 0L) > REFRESH_INTERVAL_MS }
+        due.forEach { lastRefresh[it] = now }
         coroutineScope {
-            uris.forEach { uri ->
+            due.forEach { uri ->
                 launch {
                     try {
                         getPlaylistMetadata(uri)
@@ -151,6 +161,8 @@ class PlaylistMetadataHelper @Inject constructor(
                 }
         )
     }
+        // Building playlists with all their items is heavy: never on the main thread.
+        .flowOn(Dispatchers.Default)
 
     /**
      * Persist playlist entity & ordered items. Replaces existing items for playlist.

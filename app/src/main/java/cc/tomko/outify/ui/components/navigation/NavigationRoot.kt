@@ -10,6 +10,15 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,10 +91,13 @@ fun SharedTransitionScope.NavigationRoot(
 ) {
     val context = LocalContext.current
 
+    Box(modifier = modifier.padding(bottom = bottomPadding)) {
+    RootTabsHost(backStack)
+
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.popKeepingRoot() },
-        modifier = modifier.padding(bottom = bottomPadding),
+        modifier = Modifier.fillMaxSize(),
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberEntryScopedViewModelDecorator(entryViewModelStoreProvider),
@@ -97,48 +109,12 @@ fun SharedTransitionScope.NavigationRoot(
                     slideOutHorizontally { it } + fadeOut()
         },
         entryProvider = entryProvider {
-            entry<Route.HomeScreen>(metadata = navRank(0)) {
-                val viewModel: HomeViewModel = hiltViewModel()
-
-                HomeScreen(
-                    backStack = backStack,
-                    viewModel = viewModel,
-                    onShowJam = {
-                        GlobalPopupController.show(PopupSpec.Jam())
-                    }
-                )
-            }
-
-            entry<Route.LikedScreen>(metadata = navRank(2)) {
-                val viewModel: LikedViewModel = hiltViewModel()
-                val listState = rememberLazyListState()
-
-                LikedScreen(
-                    viewModel = viewModel,
-                    listState = listState,
-                    scrollToIndex = it.scrollToIndex,
-                    onBack = {
-                        backStack.popKeepingRoot()
-                    },
-                    onArtworkClick = {
-                        backStack.add(Route.AlbumScreen(it.uri))
-                    },
-                    onArtistClick = {
-                        backStack.add(Route.ArtistScreen(it.uri))
-                    }
-                )
-            }
-
-            entry<Route.LibraryScreen>(metadata = navRank(3)) {
-                val viewModel: LibraryViewModel = hiltViewModel()
-
-                LibraryScreen(viewModel, backStack)
-            }
-
-            entry<Route.SearchScreen>(metadata = navRank(2)) {
-                val viewModel = hiltViewModel<SearchViewModel>()
-                SearchScreen(backStack, viewModel)
-            }
+            // The four tabs live in RootTabsHost below, kept composed between switches;
+            // their entries here only hold the place (and the back stack, transitions).
+            entry<Route.HomeScreen>(metadata = navRank(0)) { RootPlaceholder() }
+            entry<Route.LikedScreen>(metadata = navRank(2)) { RootPlaceholder() }
+            entry<Route.LibraryScreen>(metadata = navRank(3)) { RootPlaceholder() }
+            entry<Route.SearchScreen>(metadata = navRank(2)) { RootPlaceholder() }
 
             entry<Route.RecommendationsScreen> {
                 val viewModel = hiltViewModel<SearchViewModel>()
@@ -396,6 +372,122 @@ fun SharedTransitionScope.NavigationRoot(
             }
         }
     )
+    }
+}
+
+private fun isRootTab(key: NavKey?) =
+    key is Route.HomeScreen || key is Route.SearchScreen || key is Route.LikedScreen || key is Route.LibraryScreen
+
+@Composable
+private fun RootPlaceholder() = Box(Modifier.fillMaxSize())
+
+/**
+ * Home, Search, Liked and Library, kept composed once visited. Before, every tab
+ * switch threw the old tab away and built the new one from scratch (40 to 80 ms
+ * on the first frame, a visible hitch); now a switch only shows another one,
+ * with its scroll position and loaded content as left.
+ *
+ * Shown while a tab is on top of the back stack; a pushed screen (playlist,
+ * album, ...) slides in over it, and it is hidden once that has covered it.
+ */
+@Composable
+private fun SharedTransitionScope.RootTabsHost(backStack: NavBackStack<NavKey>) {
+    val top = backStack.lastOrNull()
+    val current = top?.takeIf { isRootTab(it) }
+    // The last key of each tab type (LikedScreen carries scrollToIndex).
+    val visited = remember { mutableStateMapOf<kotlin.reflect.KClass<*>, NavKey>() }
+    if (current != null && visited[current::class] != current) visited[current::class] = current
+    val shownClass = current?.let { it::class }
+
+    var covered by remember { mutableStateOf(false) }
+    LaunchedEffect(current == null) {
+        if (current == null) {
+            // Let the pushed screen finish sliding in before the tab goes.
+            kotlinx.coroutines.delay(600)
+            covered = true
+        } else covered = false
+    }
+    val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    // A tab that stays composed would keep its focus (and the keyboard) when left.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(shownClass) { focusManager.clearFocus() }
+
+    Box(Modifier.fillMaxSize()) {
+        visited.forEach { (type, key) ->
+            val visible = !covered && (type == shownClass || (current == null && type == lastShown(backStack)))
+            androidx.compose.runtime.key(type) {
+                val alpha = remember { androidx.compose.animation.core.Animatable(1f) }
+                LaunchedEffect(type == shownClass) {
+                    if (type == shownClass) {
+                        alpha.snapTo(0.4f)
+                        alpha.animateTo(1f, androidx.compose.animation.core.tween(150))
+                    }
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        // Hidden tabs stay composed but are neither placed nor drawn nor touchable.
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height) {
+                                if (visible) placeable.place(0, 0)
+                            }
+                        }
+                        .graphicsLayer { this.alpha = alpha.value }
+                ) {
+                    holder.SaveableStateProvider(type.qualifiedName ?: type.toString()) {
+                        // Rows with shared elements read the navigation's animation scope.
+                        androidx.compose.animation.AnimatedContent(targetState = Unit, label = "tab") {
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                androidx.navigation3.ui.LocalNavAnimatedContentScope provides this
+                            ) {
+                                RootTab(key, backStack)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The tab a pushed screen was opened from, kept visible under it while it slides in. */
+private fun lastShown(backStack: NavBackStack<NavKey>): kotlin.reflect.KClass<*>? =
+    backStack.lastOrNull { isRootTab(it) }?.let { it::class }
+
+@Composable
+private fun SharedTransitionScope.RootTab(key: NavKey, backStack: NavBackStack<NavKey>) {
+    when (key) {
+        is Route.HomeScreen -> {
+            val viewModel: HomeViewModel = hiltViewModel()
+            HomeScreen(
+                backStack = backStack,
+                viewModel = viewModel,
+                onShowJam = { GlobalPopupController.show(PopupSpec.Jam()) }
+            )
+        }
+        is Route.LikedScreen -> {
+            val viewModel: LikedViewModel = hiltViewModel()
+            val listState = rememberLazyListState()
+            LikedScreen(
+                viewModel = viewModel,
+                listState = listState,
+                scrollToIndex = key.scrollToIndex,
+                onBack = { backStack.popKeepingRoot() },
+                onArtworkClick = { backStack.add(Route.AlbumScreen(it.uri)) },
+                onArtistClick = { backStack.add(Route.ArtistScreen(it.uri)) }
+            )
+        }
+        is Route.LibraryScreen -> {
+            val viewModel: LibraryViewModel = hiltViewModel()
+            LibraryScreen(viewModel, backStack)
+        }
+        is Route.SearchScreen -> {
+            val viewModel = hiltViewModel<SearchViewModel>()
+            SearchScreen(backStack, viewModel)
+        }
+        else -> Unit
+    }
 }
 
 private fun horizontalSlide(forward: Boolean): ContentTransform =
