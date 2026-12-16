@@ -109,8 +109,24 @@ class SpircWrapper @Inject constructor(
 
     val isUsableFlow: StateFlow<Boolean> = _isUsable.asStateFlow()
 
+    /** Mirrors the autoplay setting so native calls don't have to suspend on DataStore. */
+    @Volatile
+    private var autoplayEnabled = true
+
     init {
         connectPlayback.start(isUsableFlow)
+        // Spotify's ProductInfo packet replaces all session attributes (librespot core/session.rs),
+        // so the autoplay attribute is re-applied on every setting change and track change;
+        // librespot reads it on load and when fewer than two tracks are left.
+        scope.launch {
+            kotlinx.coroutines.flow.combine(
+                settingsRepository.autoplay,
+                playbackStateHolder.state.map { it.currentAudio?.uri }.distinctUntilChanged(),
+            ) { enabled, _ -> enabled }.collect { enabled ->
+                autoplayEnabled = enabled
+                if (_isUsable.value) applyAutoplay(enabled)
+            }
+        }
         scope.launch {
             playbackStateHolder.state.map { it.owner to (it.currentAudio != null) }
                 .distinctUntilChanged()
@@ -199,26 +215,6 @@ class SpircWrapper @Inject constructor(
         return true
     }
 
-    /**
-     * For entry points that may cold-start the process (voice, launcher shortcut): waits until
-     * Spirc is ready instead of dropping the command, and never lets it crash the process.
-     */
-    fun runWhenUsable(tag: String, block: suspend () -> Unit) {
-        scope.launch(Dispatchers.IO) {
-            if (withTimeoutOrNull(30_000) { isUsableFlow.first { it } } == null) {
-                Log.w(TAG, "$tag: Spirc not ready in time")
-                return@launch
-            }
-            try {
-                block()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "$tag failed", e)
-            }
-        }
-    }
-
     /** The in-app Soloist player's device id while it has playback and its local socket is up. */
     private fun soloistDevice(): String? =
         connectPlayback.snapshot.value?.target?.deviceId?.takeIf { SoloistManager.drivesLocally(it) }
@@ -281,6 +277,36 @@ class SpircWrapper @Inject constructor(
     fun onStateChanged(state: SpircState) {
         _isUsable.value = state.isUsable
         if (!state.isUsable) connectPlayback.clear()
+        // Spotify's attribute push at login would otherwise decide continuous playback.
+        if (state == SpircState.Ready) applyAutoplay(autoplayEnabled)
+    }
+
+    /**
+     * For entry points that may cold-start the process (voice, launcher shortcut): waits until
+     * Spirc is ready instead of dropping the command, and never lets it crash the process.
+     */
+    fun runWhenUsable(tag: String, block: suspend () -> Unit) {
+        scope.launch(Dispatchers.IO) {
+            if (withTimeoutOrNull(30_000) { isUsableFlow.first { it } } == null) {
+                Log.w(TAG, "$tag: Spirc not ready in time")
+                return@launch
+            }
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "$tag failed", e)
+            }
+        }
+    }
+
+    /** An older native library (built before setAutoplay existed) must not crash the app. */
+    fun applyAutoplay(enabled: Boolean): Boolean = try {
+        Spirc.setAutoplay(enabled)
+    } catch (e: UnsatisfiedLinkError) {
+        Log.w(TAG, "native library lacks setAutoplay; rebuild librespot-ffi", e)
+        false
     }
 
     @Synchronized
@@ -439,6 +465,7 @@ class SpircWrapper @Inject constructor(
 
             makeThisDeviceActive()
             startForegroundPlaybackService()
+            applyAutoplay(autoplayEnabled)
             Spirc.load(context?.toUriString(), playingTrackUri?.toUriString())
                 .also { watchAudioKey() }
         }
@@ -498,6 +525,8 @@ class SpircWrapper @Inject constructor(
         }
 
         if (!requireReady("shuffle")) return false
+        // shortcut: smart shuffle only for offline playback; streaming order lives in librespot's
+        // connect state (submodule) and setQueue cannot replace it without breaking context indices.
         return Spirc.shuffle(enabled)
     }
 
@@ -553,6 +582,7 @@ class SpircWrapper @Inject constructor(
 
             makeThisDeviceActive()
             startForegroundPlaybackService()
+            applyAutoplay(autoplayEnabled)
             Spirc.shuffleLoad(uri).also { watchAudioKey() }
         }
     }

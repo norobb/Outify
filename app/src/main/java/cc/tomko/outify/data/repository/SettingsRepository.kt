@@ -35,6 +35,8 @@ class SettingsRepository @Inject constructor(
 ) {
     object Keys {
         val SHUFFLE = booleanPreferencesKey("shuffle")
+        val AUTOPLAY = booleanPreferencesKey("autoplay")
+        val SMART_SHUFFLE = booleanPreferencesKey("smart_shuffle")
         val REPEAT = booleanPreferencesKey("repeat")
         val REPEAT_TRACK = booleanPreferencesKey("repeat_track")
         val GAPLESS = booleanPreferencesKey("gapless")
@@ -306,6 +308,14 @@ class SettingsRepository @Inject constructor(
     val userId = dataStore.data.map { it[Keys.USER_ID] }
     val username = dataStore.data.map { it[Keys.USERNAME] }
     val userImageUrl = dataStore.data.map { it[Keys.USER_IMAGE_URL] }
+
+    /** Continuous playback: keep playing similar tracks after a context or single track ends. */
+    val autoplay = dataStore.data.map { it[Keys.AUTOPLAY] ?: true }
+    suspend fun setAutoplay(enabled: Boolean) = dataStore.edit { it[Keys.AUTOPLAY] = enabled }
+
+    /** Shuffle that spreads artists apart and holds back recently heard tracks. */
+    val smartShuffle = dataStore.data.map { it[Keys.SMART_SHUFFLE] ?: true }
+    suspend fun setSmartShuffle(enabled: Boolean) = dataStore.edit { it[Keys.SMART_SHUFFLE] = enabled }
 
     suspend fun setShuffle(enabled: Boolean) {
         dataStore.edit { it[Keys.SHUFFLE] = enabled }

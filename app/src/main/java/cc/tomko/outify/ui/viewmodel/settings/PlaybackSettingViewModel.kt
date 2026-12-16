@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class PlaybackSettingViewModel @Inject constructor(
     val settingsRepository: SettingsRepository,
-    val spirc: SpircController
+    val spirc: SpircController,
+    private val spircWrapper: cc.tomko.outify.core.spirc.SpircWrapper,
 ) : ViewModel() {
     private val _needsRestart = MutableStateFlow(false)
     val needsRestart: StateFlow<Boolean> = _needsRestart
@@ -34,6 +35,20 @@ class PlaybackSettingViewModel @Inject constructor(
 
     val lyricsFallbackEnabled: Flow<Boolean> =
         settingsRepository.lyricsFallbackEnabled
+
+    val autoplay: Flow<Boolean> = settingsRepository.autoplay
+    val smartShuffle: Flow<Boolean> = settingsRepository.smartShuffle
+
+    fun setAutoplay(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoplay(enabled)
+            spircWrapper.applyAutoplay(enabled)
+        }
+    }
+
+    fun setSmartShuffle(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setSmartShuffle(enabled) }
+    }
 
     fun setGaplessPlayback(enabled: Boolean) {
         viewModelScope.launch {

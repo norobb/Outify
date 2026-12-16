@@ -50,3 +50,10 @@ plays of the last 180 days (`ln(1 + plays) × 2`) plus liked songs
 - The artists found also count a little towards the taste profile
   ("adjacent" artists), so search can rank them up.
 - Cached per account for six hours; pull to refresh rebuilds it.
+
+## Smart shuffle
+Settings → Playback → *Smart shuffle* (on by default), for downloaded music
+(`playback/SmartShuffle.kt`, used by `OfflinePlayback` as ExoPlayer's shuffle
+order): each artist's tracks are spread evenly over the order, with a random
+start and some jitter, and tracks heard in the last three days move back.
+Streaming keeps Spotify's own shuffle.

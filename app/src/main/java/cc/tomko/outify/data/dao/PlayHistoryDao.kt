@@ -43,6 +43,9 @@ interface PlayHistoryDao {
     )
     suspend fun likedArtistCounts(): List<PlayCount>
 
+    @Query("SELECT DISTINCT uri FROM play_history WHERE playedAt >= :since")
+    suspend fun recentUris(since: Long): List<String>
+
     @Query("DELETE FROM play_history WHERE playedAt < :before")
     suspend fun prune(before: Long)
 }
