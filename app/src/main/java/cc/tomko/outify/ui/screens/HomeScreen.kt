@@ -173,7 +173,7 @@ fun SharedTransitionScope.HomeScreen(
                         if (state.quickPicks.isNotEmpty()) item(key = "quick_picks") {
                             // Horizontal scrolling would intercept the configured left/right swipe actions.
                             Column {
-                                state.quickPicks.forEach { item ->
+                                state.quickPicks.take(5).forEach { item ->
                                     key(item.uri) {
                                         if (item.kind == "track") trackRow(item)
                                         else Box(
