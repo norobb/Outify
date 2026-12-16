@@ -123,11 +123,22 @@ Run `./buildSoloistRuntime.sh` from the repository root (needs `ANDROID_SDK_ROOT
 rustup; `soloist/rust-toolchain.toml` pins Rust and the two targets it needs).
 It fetches Debian's arm64 glibc from snapshot.debian.org (checked by hash), applies the documented
 byte patches and builds the native helpers from the Rust workspace in `soloist/`. Without it the app still builds;
-Soloist is then simply not offered. Rebuild it after changing anything in `soloist/`.
+Soloist is then simply not offered. Offline downloads need Soloist as well, so they are not
+offered either. Rebuild it after changing anything in `soloist/` (e.g. `soloist/guard`,
+which also blocks Spotify's dealer for the download recordings).
 
 #### Building the app
 - from Android Studio
 - using `./gradlew build`
+
+#### Tests
+- `./gradlew :app:testDebugUnitTest` runs the JVM unit tests.
+- `FlacFileEncoderTest` (lossless downloads) decodes its output with `ffmpeg`/`ffprobe` and
+  compares every sample; it is skipped where ffmpeg is not installed.
+
+#### Where things live
+- `app/.../soloist/`: running Spotify Soloist (process, audio, settings), see [SOLOIST.md](https://github.com/iTomKo/Outify/blob/master/docs/SOLOIST.md)
+- `app/.../offline/`: offline listening (queue, recording, encoders, offline player), see [OFFLINE.md](https://github.com/iTomKo/Outify/blob/master/docs/OFFLINE.md)
 
 ## Troubleshooting
 In case of failed Rust backend:

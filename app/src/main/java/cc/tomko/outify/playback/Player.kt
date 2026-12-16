@@ -417,6 +417,10 @@ class Player @Inject constructor(
     }
 
     override fun handleStop(): ListenableFuture<*> {
+        if (stateHolder.offlineActive) {
+            spirc.offline.pause()
+            return Futures.immediateVoidFuture()
+        }
         spirc.playerPause()
         engine.pause()
         audioFocusManager.updateAudioFocus(false, STATE_IDLE)
@@ -425,6 +429,16 @@ class Player @Inject constructor(
 
     // TODO: Handle repeat mode
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
+        if (stateHolder.offlineActive) {
+            spirc.offline.setRepeat(
+                when (repeatMode) {
+                    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                    else -> RepeatMode.NONE
+                }
+            )
+            return Futures.immediateVoidFuture()
+        }
 //        spirc.setRepeatMode(when (repeatMode) {
 //            Player.REPEAT_MODE_ONE -> RepeatMode.ONE
 //            Player.REPEAT_MODE_ALL -> RepeatMode.ALL
@@ -446,6 +460,10 @@ class Player @Inject constructor(
     }
 
     fun setSpeed(speed: Float) {
+        if (stateHolder.offlineActive) {
+            spirc.offline.setSpeed(speed)
+            return
+        }
         if (!stateHolder.localPlaybackAllowed) return
         scope.launch {
             stateHolder.setSpeed(speed)
@@ -460,6 +478,8 @@ class Player @Inject constructor(
     }
 
     public override fun handleRelease(): ListenableFuture<*> {
+        // No offline playback without its session and notification.
+        spirc.offline.stop()
         scope.cancel()
         engine.pause()
         engine.releaseAudioTrack()
@@ -470,7 +490,7 @@ class Player @Inject constructor(
     }
 
     private fun determineCommands(): Player.Commands {
-        if (!stateHolder.localPlaybackAllowed) {
+        if (!stateHolder.localPlaybackAllowed && !stateHolder.offlineActive) {
             val allowed = spirc.connectPlayback.snapshot.value?.allowed.orEmpty()
             return Player.Commands.Builder()
                 .add(COMMAND_GET_CURRENT_MEDIA_ITEM).add(COMMAND_GET_METADATA)

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Interests
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -53,6 +54,7 @@ fun SettingsScreen(
     openPlaybackSettings: () -> Unit,
     openMiscSettings: () -> Unit,
     openAboutSettings: () -> Unit,
+    openDownloads: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -117,6 +119,14 @@ fun SettingsScreen(
                         description = stringResource(R.string.settings_playback_desc),
                         icon = { Icon(Icons.Default.Headphones, contentDescription = null) },
                         onClick = openPlaybackSettings,
+                    )
+                }
+                entry {
+                    NavigationPreferenceEntry(
+                        title = { Text(stringResource(R.string.offline_title)) },
+                        description = stringResource(R.string.offline_settings_desc),
+                        icon = { Icon(Icons.Default.DownloadForOffline, contentDescription = null) },
+                        onClick = openDownloads,
                     )
                 }
             }

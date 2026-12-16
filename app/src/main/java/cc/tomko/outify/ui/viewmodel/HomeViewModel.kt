@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -54,6 +55,7 @@ class HomeViewModel @Inject constructor(
     jamClient: JamClient,
     metadata: TrackMetadataHelper,
     likedDao: LikedDao,
+    private val settingsRepository: cc.tomko.outify.data.repository.SettingsRepository,
 ) : ViewModel() {
     private val coordinator =
         HomeFeedCoordinator(client, sessions, viewModelScope, library::observe)
@@ -94,8 +96,13 @@ class HomeViewModel @Inject constructor(
         }
         viewModelScope.launch {
             sessions.current.onEach { lease ->
-                _username.value = lease?.session?.accountId
-                _userImageUrl.value = null
+                // The profile saved last time (shown offline and until the fresh one arrives),
+                // not the bare account ID.
+                val accountId = lease?.session?.accountId
+                val cachedFor = settingsRepository.userId.first()
+                val cached = accountId == null || cachedFor == null || cachedFor == accountId
+                _username.value = (if (cached) settingsRepository.username.first() else null) ?: accountId
+                _userImageUrl.value = if (cached) settingsRepository.userImageUrl.first() else null
             }.collectLatest { lease ->
                 if (lease == null) return@collectLatest
                 _isPlaybackLoggedIn.value = true
@@ -104,9 +111,8 @@ class HomeViewModel @Inject constructor(
                         withContext(Dispatchers.IO) { userProfile.getUserProfile(lease.session.accountId) }
                     sessions.ensureCurrent(lease)
                     val profile = raw?.let { json.decodeFromString<Profile>(it) }
-                    _username.value =
-                        profile?.name?.takeIf { it.isNotBlank() } ?: lease.session.accountId
-                    _userImageUrl.value = profile?.imageUrl
+                    profile?.name?.takeIf { it.isNotBlank() }?.let { _username.value = it }
+                    profile?.imageUrl?.let { _userImageUrl.value = it }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) { /* A profile failure does not gate recommendations. */

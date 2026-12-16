@@ -2,7 +2,8 @@
 //!
 //! - keeps libsqaudit's SIGSYS handler in place and SIGSYS unblocked;
 //!   everything else about signals is Soloist's own;
-//! - takes glibc's loader variables out of the environment once read.
+//! - takes glibc's loader variables out of the environment once read;
+//! - `SQ_BLOCK_HOSTS` makes `getaddrinfo` fail for matching hosts.
 //!
 //! No std: it links only against the patched glibc's libc.so.6.
 #![no_std]
@@ -14,11 +15,13 @@ const RTLD_NEXT: *mut c_void = -1isize as *mut c_void;
 const SIGSYS: c_int = 31;
 const SIG_BLOCK: c_int = 0;
 const SIG_SETMASK: c_int = 2;
+const EAI_NONAME: c_int = -2;
 
 unsafe extern "C" {
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
     fn dprintf(fd: c_int, fmt: *const c_char, ...) -> c_int;
     fn unsetenv(name: *const c_char) -> c_int;
+    fn getenv(name: *const c_char) -> *const c_char;
     fn abort() -> !;
 }
 
@@ -137,5 +140,43 @@ pub unsafe extern "C" fn pthread_sigmask(how: c_int, set: *const SigSet, old: *m
     unsafe {
         let real: MaskFn = core::mem::transmute(next(&REAL_PTHREAD_SIGMASK, c"pthread_sigmask"));
         real(how, unblock_sys(how, set, &mut copy), old)
+    }
+}
+
+/* SQ_BLOCK_HOSTS: comma-separated parts of host names that do not resolve.
+ * The recording Soloists of the offline downloads set it to "dealer": without
+ * Spotify's dealer connection a Soloist never registers with Spotify Connect,
+ * so a download neither shows up as playback on the account's devices nor
+ * takes the active device from the user's own player. */
+fn blocked_host(node: &[u8], list: &[u8]) -> bool {
+    list.split(|&b| b == b',')
+        .filter(|part| !part.is_empty() && part.len() < 64)
+        .any(|part| node.windows(part.len()).any(|w| w == part))
+}
+
+type GetaddrinfoFn =
+    unsafe extern "C" fn(*const c_char, *const c_char, *const c_void, *mut *mut c_void) -> c_int;
+static REAL_GETADDRINFO: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
+
+/// # Safety
+/// As libc's getaddrinfo.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn getaddrinfo(
+    node: *const c_char,
+    service: *const c_char,
+    hints: *const c_void,
+    res: *mut *mut c_void,
+) -> c_int {
+    // SAFETY: C strings from the caller and the environment; glibc's own getaddrinfo.
+    unsafe {
+        let real: GetaddrinfoFn = core::mem::transmute(next(&REAL_GETADDRINFO, c"getaddrinfo"));
+        let list = getenv(c"SQ_BLOCK_HOSTS".as_ptr());
+        if !node.is_null()
+            && !list.is_null()
+            && blocked_host(CStr::from_ptr(node).to_bytes(), CStr::from_ptr(list).to_bytes())
+        {
+            return EAI_NONAME;
+        }
+        real(node, service, hints, res)
     }
 }

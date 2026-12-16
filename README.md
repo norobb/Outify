@@ -55,6 +55,7 @@ Outify is based on librespot backend allowing us to stream Spotify audio.
 - Searching Spotify
 - Streaming S16 audio
 - Playback through Spotify Soloist (Spotify's official player) for accounts that librespot can no longer stream, see [SOLOIST.md](https://github.com/iTomKo/Outify/blob/master/docs/SOLOIST.md)
+- Offline listening: download playlists, albums and liked songs (AAC or lossless FLAC) and play them without a connection, see [OFFLINE.md](https://github.com/iTomKo/Outify/blob/master/docs/OFFLINE.md)
 - Viewing playlists, albums, artists, your library
 - Sleek Material 3 design
 - Dynamic Material Theme
@@ -80,7 +81,11 @@ Contact us through Github:
     - [x] starting, ending and inviting
     - [x] joining jams
         - joining is supported, although is still buggy and acts unexpectedly
-- [ ] offline support [librespot#1243](https://github.com/librespot-org/librespot/issues/1243)
+- [x] offline support (downloads recorded through Soloist, see [OFFLINE.md](https://github.com/iTomKo/Outify/blob/master/docs/OFFLINE.md))
+    - [x] playlists, albums and liked songs
+    - [x] lossless downloads (FLAC, up to 24 bit)
+    - [x] downloaded playlists in the library while offline
+    - [ ] podcast episodes
 - [x] media notification
 - [x] keep alive lifecycle
 

@@ -44,6 +44,7 @@ class PlaylistDetailViewModel @Inject constructor(
     val userProfile: UserProfile,
     val likedDao: LikedDao,
     val spClient: SpClient,
+    private val offline: cc.tomko.outify.offline.OfflineManager,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -141,7 +142,9 @@ class PlaylistDetailViewModel @Inject constructor(
             _uiState.value = PlaylistUiState.Loading
 
             runCatching {
-                metadata.getPlaylistMetadata(uri, !cleanFetch)
+                runCatching { metadata.getPlaylistMetadata(uri, !cleanFetch) }.getOrNull()
+                    ?: storedPlaylist(uri)
+                    ?: error("Playlist not available")
             }.onSuccess { playlist ->
                 isRefreshing.value = false
                 _uiState.value = PlaylistUiState.Success(playlist)
@@ -152,6 +155,39 @@ class PlaylistDetailViewModel @Inject constructor(
                 _uiState.value = PlaylistUiState.Error(e.message ?: "Unknown error")
             }
         }
+    }
+
+    /** The playlist as kept with its download, when Spotify cannot be reached. */
+    private suspend fun storedPlaylist(uri: String): Playlist? {
+        val (collection, uris) = offline.storedCollection(uri) ?: return null
+        return Playlist(
+            id = uri.substringAfterLast(':'),
+            uri = uri,
+            ownerUsername = "",
+            capabilities = cc.tomko.outify.core.model.PlaylistCapabilities(
+                canView = true, canAdministratePermissions = false, canEditMetadata = false,
+                canEditItems = false, canCancelMembership = false,
+            ),
+            revision = "",
+            length = uris.size,
+            attributes = cc.tomko.outify.core.model.PlaylistAttributes(
+                name = collection.name,
+                description = "",
+                isCollaborative = false,
+                isDeletedByOwner = false,
+                pictureId = collection.coverUrl?.substringAfterLast('/').orEmpty(),
+            ),
+            contents = uris.map {
+                cc.tomko.outify.core.model.PlaylistItem(
+                    id = it.substringAfterLast(':'),
+                    uri = it,
+                    attributes = cc.tomko.outify.core.model.PlaylistItemAttributes(
+                        addedBy = "", timestamp = 0, seenAt = 0, isPublic = false,
+                    ),
+                )
+            },
+            timestamp = 0,
+        )
     }
 
     fun retry() {
@@ -190,8 +226,8 @@ class PlaylistDetailViewModel @Inject constructor(
         trackMetadata.value[uri]?.let { return it }
 
         val fetched = withContext(Dispatchers.IO) {
-            metadata.getTrackMetadata(listOf(uri)).firstOrNull()
-        } ?: return null
+            runCatching { metadata.getTrackMetadata(listOf(uri)).firstOrNull() }.getOrNull()
+        } ?: offline.storedTrack(uri) ?: return null
 
         _trackMetadataMap[uri] = fetched
         _trackMetadata.update { current -> current + (uri to fetched) }
@@ -215,6 +251,7 @@ class PlaylistDetailViewModel @Inject constructor(
     suspend fun getAuthors(playlist: Playlist): List<Profile> = coroutineScope {
         val ids = playlist.contents
             .map { it.attributes.addedBy }
+            .filter { it.isNotBlank() }
             .distinct()
 
         ids.map { id ->

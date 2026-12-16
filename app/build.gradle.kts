@@ -210,6 +210,8 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.session)
+    // Offline playback of downloaded tracks
+    implementation(libs.androidx.media3.exoplayer)
 
     // HTTP server for oauth
     implementation(libs.nanohttpd)
