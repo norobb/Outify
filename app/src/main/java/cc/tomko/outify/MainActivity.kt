@@ -694,6 +694,9 @@ class MainActivity : ComponentActivity() {
     }
 
     suspend fun parseDeepLinkUriToNavKey(uri: Uri): NavKey? {
+        // Launcher shortcut "Search".
+        if (uri.scheme == "outify" && uri.host == "search") return Route.SearchScreen
+
         // https://spotify.link/{shortcode} - resolve the invite to a Jam token.
         if (uri.host == "spotify.link" && (uri.scheme == "https" || uri.scheme == "http")) {
             val token = withContext(Dispatchers.IO) { JamNative.extractToken(uri.toString()) }

@@ -38,6 +38,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.glance.appwidget.updateAll
+import cc.tomko.outify.ui.widgets.RecommendationsWidget
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
@@ -56,6 +59,7 @@ class HomeViewModel @Inject constructor(
     metadata: TrackMetadataHelper,
     likedDao: LikedDao,
     private val settingsRepository: cc.tomko.outify.data.repository.SettingsRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
     private val coordinator =
         HomeFeedCoordinator(client, sessions, viewModelScope, library::observe)
@@ -87,6 +91,16 @@ class HomeViewModel @Inject constructor(
 
     init {
         refreshPlaybackLoginState()
+        // Keeps the home screen recommendations widget in step with the feed shown in the app.
+        viewModelScope.launch {
+            uiState.map { it.pickedAlbums + it.sections.flatMap { s -> s.items } }
+                .distinctUntilChanged()
+                .collect { items ->
+                    if (items.isEmpty()) return@collect
+                    RecommendationsWidget.cached = items
+                    RecommendationsWidget().updateAll(appContext)
+                }
+        }
         viewModelScope.launch {
             AuthStateEventBus.events.collect { event ->
                 if (event is AuthStateEvent.PlaybackLoggedIn || event is AuthStateEvent.PlaybackLoggedOut) {

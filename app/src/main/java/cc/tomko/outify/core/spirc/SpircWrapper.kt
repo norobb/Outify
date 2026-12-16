@@ -199,6 +199,26 @@ class SpircWrapper @Inject constructor(
         return true
     }
 
+    /**
+     * For entry points that may cold-start the process (voice, launcher shortcut): waits until
+     * Spirc is ready instead of dropping the command, and never lets it crash the process.
+     */
+    fun runWhenUsable(tag: String, block: suspend () -> Unit) {
+        scope.launch(Dispatchers.IO) {
+            if (withTimeoutOrNull(30_000) { isUsableFlow.first { it } } == null) {
+                Log.w(TAG, "$tag: Spirc not ready in time")
+                return@launch
+            }
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "$tag failed", e)
+            }
+        }
+    }
+
     /** The in-app Soloist player's device id while it has playback and its local socket is up. */
     private fun soloistDevice(): String? =
         connectPlayback.snapshot.value?.target?.deviceId?.takeIf { SoloistManager.drivesLocally(it) }
