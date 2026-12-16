@@ -25,7 +25,7 @@ ksp {
 }
 
 val majorVersion = 2
-val minorVersion = 2
+val minorVersion = 3
 val patchVersion = 0
 
 extensions.configure<ApplicationExtension>("android") {
