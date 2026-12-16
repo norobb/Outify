@@ -72,6 +72,8 @@ class CoilBitmapLoader @Inject constructor(
                         ImageRequest.Builder(context)
                             .data(uri)
                             .allowHardware(false)
+                            // Android Auto receives these bitmaps over Binder; full-size ones make the icon fail.
+                            .size(512)
                             .build()
                     )
                 }
@@ -152,8 +154,8 @@ class CoilBitmapLoader @Inject constructor(
          */
         fun drawPlaceholder(
             context: Context,
-            x: Int = 2000,
-            y: Int = 2000,
+            x: Int = 512,
+            y: Int = 512,
             size: Float = 0.8f
         ): Bitmap {
             val padding = size.coerceIn(0f, 1f)

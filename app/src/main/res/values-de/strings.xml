@@ -4,6 +4,7 @@
     <string name="media_notificationn_channel">Medienwiedergabe</string>
     <string name="media_notification_channel_description">Werkzeuge für das kontrollieren des spielenden Tons</string>
     <string name="search_section_tracks">Titel</string>
+    <string name="search_section_top">Top-Treffer</string>
     <string name="search_section_artists">Künstler</string>
     <string name="search_section_albums">Alben</string>
     <string name="search_section_playlists">Playlists</string>

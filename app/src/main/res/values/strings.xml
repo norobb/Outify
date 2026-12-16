@@ -30,6 +30,7 @@
     <string name="media_notificationn_channel">Media playback</string>
     <string name="media_notification_channel_description">Controls for audio playback</string>
     <string name="search_section_tracks">Tracks</string>
+    <string name="search_section_top">Top result</string>
     <string name="search_section_artists">Artists</string>
     <string name="search_section_albums">Albums</string>
     <string name="search_section_playlists">Playlists</string>
@@ -351,6 +352,9 @@
     <string name="library_album_artwork">Album artwork</string>
     <string name="library_open_liked">Open liked songs</string>
     <string name="media_recently_played">Recently Played</string>
+    <string name="media_recommended">Recommended</string>
+    <string name="shortcut_search">Search</string>
+    <string name="outify_recommendations_widget_description">Recommended albums and playlists</string>
     <string name="media_liked_songs">Liked Songs</string>
     <string name="media_channel_name">Media Playback</string>
     <string name="settings_interface_desc">Gestures, Appearance, ..</string>
