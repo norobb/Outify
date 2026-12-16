@@ -762,6 +762,10 @@
     <string name="offline_library_empty">Nothing downloaded yet. Downloaded playlists, albums and liked songs show up here when you are offline.</string>
     <string name="offline_library_count">%1$d of %2$d songs downloaded</string>
     <string name="offline_notification_overall">%1$d of %2$d</string>
+    <string name="settings_autoplay">Autoplay (continuous)</string>
+    <string name="settings_autoplay_desc">When a song, album or playlist ends, keep playing similar music like Spotify does</string>
+    <string name="settings_smart_shuffle">Smart shuffle</string>
+    <string name="settings_smart_shuffle_desc">For downloaded music: shuffle spreads out songs by the same artist and saves recently heard songs for later</string>
     <string name="search_section_profiles">Profiles</string>
     <string name="search_profile_followers">%1$d followers</string>
 </resources>

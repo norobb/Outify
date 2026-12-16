@@ -10,6 +10,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.FastForward
@@ -69,6 +71,8 @@ fun PlaybackSettingScreen(
     val restartNeeded by viewModel.needsRestart.collectAsState()
     val romanizeLyrics by viewModel.romanizeLyrics.collectAsState(initial = false)
     val lyricsFallbackEnabled by viewModel.lyricsFallbackEnabled.collectAsState(initial = false)
+    val autoplay by viewModel.autoplay.collectAsState(initial = true)
+    val smartShuffle by viewModel.smartShuffle.collectAsState(initial = true)
 
     var crossfadeSecs by remember(settings.crossfadeMillis / 1_000) {
         mutableFloatStateOf(settings.crossfadeMillis.toFloat() / 1000f)
@@ -160,6 +164,26 @@ fun PlaybackSettingScreen(
                         icon = { Icon(Icons.Default.SkipNext, contentDescription = null) },
                         onCheckedChange = { viewModel.setGaplessPlayback(it) },
                         isChecked = settings.gapless
+                    )
+                }
+
+                entry {
+                    SwitchPreferenceEntry(
+                        title = { Text(stringResource(R.string.settings_autoplay)) },
+                        description = stringResource(R.string.settings_autoplay_desc),
+                        icon = { Icon(Icons.Default.AllInclusive, contentDescription = null) },
+                        onCheckedChange = { viewModel.setAutoplay(it) },
+                        isChecked = autoplay
+                    )
+                }
+
+                entry {
+                    SwitchPreferenceEntry(
+                        title = { Text(stringResource(R.string.settings_smart_shuffle)) },
+                        description = stringResource(R.string.settings_smart_shuffle_desc),
+                        icon = { Icon(Icons.Default.Shuffle, contentDescription = null) },
+                        onCheckedChange = { viewModel.setSmartShuffle(it) },
+                        isChecked = smartShuffle
                     )
                 }
 

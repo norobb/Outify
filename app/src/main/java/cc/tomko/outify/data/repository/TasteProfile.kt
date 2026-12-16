@@ -44,8 +44,11 @@ class TasteProfile @Inject constructor(
                 audio ?: return@collectLatest
                 playback.state.filter { it.isPlaying }.first()
                 delay(MIN_PLAY_MS)
-                if (playback.state.value.currentAudio?.uri != audio.uri) return@collectLatest
-                dao.insert(audio.toHistory(System.currentTimeMillis()))
+                // Re-read: remote playback first shows a placeholder (name = uri, no artists)
+                // that is filled in later under the same uri.
+                val now = playback.state.value.currentAudio
+                if (now?.uri != audio.uri || now.name == now.uri) return@collectLatest
+                dao.insert(now.toHistory(System.currentTimeMillis()))
                 cache = null
             }
     }
@@ -68,6 +71,7 @@ class TasteProfile @Inject constructor(
     suspend fun totalMs(sinceMs: Long) = dao.totalMs(sinceMs)
     suspend fun playCount(sinceMs: Long) = dao.count(sinceMs)
     suspend fun playedTrackUris() = dao.playedTrackUris().toSet()
+    suspend fun recentTrackUris(sinceMs: Long) = dao.recentUris(sinceMs).toSet()
 
     companion object {
         const val MIN_PLAY_MS = 30_000L

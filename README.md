@@ -59,6 +59,8 @@ Outify is based on librespot backend allowing us to stream Spotify audio.
 - Viewing playlists, albums, artists, your library
 - Android Auto, voice play through Google Assistant / Gemini, a home-screen widget and app shortcuts, see [ANDROID_AUTO.md](https://github.com/iTomKo/Outify/blob/master/docs/ANDROID_AUTO.md)
 - "New for you" on the home screen, built from what you play
+- Autoplay: when a song, album or playlist ends, similar music keeps playing
+- Smart shuffle for downloaded music: songs by the same artist are spread out, recently heard ones come later
 - Sleek Material 3 design
 - Dynamic Material Theme
 
