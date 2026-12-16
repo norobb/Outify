@@ -175,22 +175,22 @@ class SpircWrapper @Inject constructor(
     }
 
     /**
-     * Appends [uris] to Soloist's own queue, in the background. null: Soloist is off, take the
-     * normal route. false: it is on but cannot take commands right now.
+     * Appends [uris] to the in-app Soloist player's queue. null: Soloist is off, take the normal
+     * route. false: it is on but cannot take the tracks; hidden librespot must not be edited or
+     * activated instead. While Soloist has playback the tracks go over its local socket; otherwise
+     * (socket not up yet) they go through Spotify Connect to the Soloist device, in the background.
      */
     private fun queueOnSoloist(uris: List<String>): Boolean? {
         if (!SoloistManager.isEnabled()) return null
-        val deviceId = SoloistManager.state.value.takeIf { it.ready }?.deviceId
-        if (deviceId == null || uris.isEmpty()) return false
+        if (uris.isEmpty()) return false
+        if (soloistDevice() != null) return uris.all { SoloistManager.addToQueue(it) }
+        val deviceId = SoloistManager.state.value.takeIf { it.ready }?.deviceId ?: return false
         scope.launch(Dispatchers.IO) {
             if (!addAllToQueue(deviceId, uris, spClient::addToQueueOnDevice)) {
                 withContext(Dispatchers.Main) {
                     android.widget.Toast.makeText(
                         context,
-                        context.getString(
-                            cc.tomko.outify.R.string.soloist_play_failed,
-                            "could not add to the queue"
-                        ),
+                        context.getString(cc.tomko.outify.R.string.soloist_play_failed, "could not add to the queue"),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 }
@@ -198,6 +198,10 @@ class SpircWrapper @Inject constructor(
         }
         return true
     }
+
+    /** The in-app Soloist player's device id while it has playback and its local socket is up. */
+    private fun soloistDevice(): String? =
+        connectPlayback.snapshot.value?.target?.deviceId?.takeIf { SoloistManager.drivesLocally(it) }
 
     fun captureRemoteVolume(volume: Int): ConnectCommand? =
         connectPlayback.capture("volume", volume.toLong())
@@ -461,6 +465,12 @@ class SpircWrapper @Inject constructor(
      */
     override fun shuffle(enabled: Boolean): Boolean {
         if (offlineActive) return offline.setShuffle(enabled)
+        soloistDevice()?.let { device ->
+            scope.launch { settingsRepository.setShuffle(enabled) }
+            return SoloistManager.setShuffle(enabled).also {
+                if (it) playbackStateHolder.applySoloistCommand(device, "shuffle", if (enabled) 1L else 0L)
+            }
+        }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         scope.launch {
             savedQueueRepository.setActiveQueueId(null)
@@ -479,6 +489,14 @@ class SpircWrapper @Inject constructor(
      */
     override fun repeat(repeat: Boolean, repeatTrack: Boolean): Boolean {
         if (offlineActive) return offline.setRepeat(RepeatMode.fromSettings(repeat, repeatTrack))
+        soloistDevice()?.let { device ->
+            scope.launch { settingsRepository.setRepeatMode(repeat, repeatTrack) }
+            return SoloistManager.setRepeat(repeat, repeatTrack).also {
+                if (it) playbackStateHolder.applySoloistCommand(
+                    device, "repeat", repeat = RepeatMode.fromSettings(repeat, repeatTrack)
+                )
+            }
+        }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         scope.launch {
             settingsRepository.setRepeatMode(repeat, repeatTrack)
