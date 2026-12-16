@@ -367,6 +367,7 @@ class MainActivity : ComponentActivity() {
                                 LocalSwipeActionHandler provides viewModel.swipeActionHandler,
                                 LocalUiSettings provides interfaceSettings,
                             ) {
+                                cc.tomko.outify.ui.components.ProvideOfflineState {
                                 Scaffold { innerPadding ->
                                     val context = LocalContext.current
                                     val view = LocalView.current
@@ -663,6 +664,7 @@ class MainActivity : ComponentActivity() {
                                             sheetState.hide()
                                         }
                                     )
+                                }
                                 }
                             }
                         }

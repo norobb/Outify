@@ -28,6 +28,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class UserProfileCache @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val userProfile: UserProfile,
     private val settingsRepository: SettingsRepository,
     private val sessions: CollectionSessionState,
@@ -65,5 +66,7 @@ class UserProfileCache @Inject constructor(
             displayName,
             profile?.imageUrl,
         )
+        // Kept as a file, so the picture is there offline too.
+        profile?.imageUrl?.let { cc.tomko.outify.utils.PinnedImages.pin(context, it) }
     }
 }

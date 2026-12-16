@@ -10,7 +10,8 @@
 
 Spotify's Soloist (the official Linux arm64 player, from
 soloist-builds.spotifycdn.com) run inside the app as this phone's player, in
-place of librespot. librespot stays as the fallback and for downloads.
+place of librespot. librespot stays as the fallback. Downloads for offline listening run a
+second Soloist in single-track mode per song, see `docs/OFFLINE.md`.
 
 Nothing here reimplements Spotify's DRM: the official binary runs as is, under
 its own glibc, and these pieces only adapt the process to Android.
@@ -67,6 +68,9 @@ without it.
 Environment: `GLIBC_TUNABLES=glibc.pthread.rseq=0`, `SSL_CERT_FILE`, `HOME`,
 `TMPDIR`, and for the audio `SQUARE_PCM_FIFO`, `SQUARE_XFADE_MS`,
 `SQUARE_XFADE_MAX_MS`, `SQUARE_XFADE_FLAG`, `SQUARE_XFADE_CONF`.
+`SQ_BLOCK_HOSTS` (comma-separated parts of host names, used by the offline
+downloads with `dealer`) makes `getaddrinfo` fail for matching hosts
+(`guard`), which keeps a Soloist off Spotify Connect.
 
 ## glibc patches
 
@@ -120,6 +124,7 @@ whenever playback moved to another device.
 ## Limitations and what is missing for a full client
 
 While Soloist is enabled it *is* the phone's Connect device and librespot's own
+<<<<<<< HEAD
 device is hidden, so every playback feature has to be routed to Soloist
 (`SpircWrapper`: `loadOnSoloist`, `queueOnSoloist`, `routeRemote`). Hidden
 librespot is never edited or activated for them.
@@ -133,6 +138,33 @@ Done:
 
 Jams: while this account is in a Jam, `addToQueue`, `playNext` and `setQueue`
 add the tracks to the Jam's queue (`JamClient.addToQueue`, a
+=======
+device is hidden, so playback features are routed to Soloist (`SpircWrapper`:
+`loadOnSoloist`, `queueOnSoloist`, `routeRemote`) and hidden librespot is never
+edited or activated for them.
+
+Done: start a context or track, transport, volume, seek, shuffle, repeat, and
+add to queue (over Soloist's local socket).
+
+Not done, in the order they would matter:
+
+1. **Play next and `setQueue`** append after what is queued already: Connect has
+   no "insert at front" without the queue's current revision (`set_queue` needs
+   `queue_revision`, `next_tracks`, `prev_tracks`). Replacing or removing queued
+   tracks is not possible either.
+2. **Reading the Soloist queue.** The queue sheet and "next tracks" read
+   librespot's state, which is empty while Soloist plays.
+3. **Local files** (`localLoad`) are refused: Soloist cannot play them.
+4. **Queue errors** are not reported; a refused command is silent.
+5. **Hardening.** See "Security model": no filesystem/syscall sandbox, and the
+   control socket is unauthenticated.
+6. **Not verified on every account type or device.**
+
+## Jam queue
+
+While this account is in a Jam, `addToQueue`, `playNext` and `setQueue` add the
+tracks to the Jam's queue (`JamClient.addToQueue`, a
+>>>>>>> master
 `POST /social-connect/v2/sessions/<id>/commands/from/<device>` with an
 `add_to_queue` command, as guests may do). Removing or reordering other
 people's tracks is not implemented: how Spotify allows it (and what the host's
@@ -140,6 +172,7 @@ people's tracks is not implemented: how Spotify allows it (and what the host's
 endpoint is unofficial. The body shape is taken from a third-party client
 (Starless) and is untested here.
 
+<<<<<<< HEAD
 Known gaps, in the order they would matter:
 
 1. **Play next.** Connect has no "insert at front" without the queue's current
@@ -160,6 +193,8 @@ Known gaps, in the order they would matter:
    Spotify's own clients send, and are covered by unit tests of the JSON built,
    but have not been checked against Spotify's servers for every account type.
 
+=======
+>>>>>>> master
 ## Security model
 
 Soloist is Spotify's own binary, run as a child process of Outify. What that

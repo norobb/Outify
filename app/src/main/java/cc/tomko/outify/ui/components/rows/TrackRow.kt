@@ -23,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -55,6 +56,9 @@ fun TrackRow(
     isLoaded: Boolean = false,
     isPlaying: Boolean = false,
     isSelected: Boolean = false,
+    /** Downloaded for offline listening: marked; when [isUnavailable], dimmed. */
+    isDownloaded: Boolean = false,
+    isUnavailable: Boolean = false,
     density: TrackRowDensity = TrackRowDensity.Default,
     trailingContent: @Composable (() -> Unit)? = null,
 
@@ -106,7 +110,7 @@ fun TrackRow(
     Surface(
         modifier = combinedModifier.semantics {
             contentDescription?.let { this.contentDescription = it }
-        },
+        }.then(if (isUnavailable) Modifier.alpha(0.38f) else Modifier),
     ) {
         Row(
             modifier = modifier
@@ -242,6 +246,10 @@ fun TrackRow(
                         spacing = 3.dp,
                         color = LocalContentColor.current
                     )
+                }
+
+                if (isDownloaded) {
+                    cc.tomko.outify.ui.components.DownloadedMark()
                 }
 
                 if (isExplicit) {

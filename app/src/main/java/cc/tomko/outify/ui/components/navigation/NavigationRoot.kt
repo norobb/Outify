@@ -301,6 +301,9 @@ fun SharedTransitionScope.NavigationRoot(
                     openMiscSettings = {
                         backStack.add(Route.MiscSettings)
                     },
+                    openDownloads = {
+                        backStack.add(Route.DownloadsScreen)
+                    },
                     openAboutSettings = {
                         backStack.add(Route.AboutScreen)
                     },
@@ -366,6 +369,21 @@ fun SharedTransitionScope.NavigationRoot(
                     viewModel = viewModel,
                     onNavigateBack = { backStack.popKeepingRoot() },
                     openDebugScreen = { backStack.add(Route.DebugScreen) }
+                )
+            }
+
+            entry<Route.DownloadsScreen> {
+                val viewModel: cc.tomko.outify.ui.viewmodel.settings.DownloadsViewModel = hiltViewModel()
+                cc.tomko.outify.ui.screens.settings.DownloadsScreen(
+                    viewModel = viewModel,
+                    onNavigateBack = { backStack.popKeepingRoot() },
+                    openCollection = { uri ->
+                        when (cc.tomko.outify.offline.OfflineManager.kindOf(uri)) {
+                            cc.tomko.outify.offline.OfflineManager.KIND_LIKED -> backStack.add(Route.LikedScreen())
+                            cc.tomko.outify.offline.OfflineManager.KIND_ALBUM -> backStack.add(Route.AlbumScreen(uri))
+                            else -> backStack.add(Route.PlaylistScreen(uri))
+                        }
+                    },
                 )
             }
 

@@ -66,12 +66,77 @@ class PlaybackStateHolder @Inject constructor() {
         _state.update { if (it.owner == PlaybackOwner.LOCAL) transform(it) else it }
     }
 
+    /** Downloaded tracks are playing in the app's own player: Connect does not own the state. */
+    val offlineActive: Boolean get() = state.value.owner == PlaybackOwner.OFFLINE
+
+    /** Shuffle, repeat and the like act on this phone's player (Spotify's or the offline one). */
+    val phoneControlsPlayback: Boolean get() = localPlaybackAllowed || offlineActive
+
+    fun applyOffline(
+        audio: PlayableAudio?,
+        playing: Boolean,
+        buffering: Boolean,
+        positionMs: Long,
+        durationMs: Long,
+        shuffle: Boolean,
+        repeat: RepeatMode,
+        speed: Float,
+    ) {
+        val now = System.currentTimeMillis()
+        if (!offlineActive) offlineSince = now
+        _state.update {
+            PlaybackState(
+                owner = PlaybackOwner.OFFLINE,
+                isActiveDevice = true,
+                currentAudio = audio,
+                isPlaying = playing,
+                isBuffering = buffering,
+                state = if (buffering) PlayState.BUFFERING else PlayState.READY,
+                position = PositionInfo(
+                    positionMs.toDuration(DurationUnit.MILLISECONDS),
+                    durationMs.coerceAtLeast(0).toDuration(DurationUnit.MILLISECONDS),
+                    now
+                ),
+                playbackSpeed = speed,
+                shuffleEnabled = shuffle,
+                repeatMode = repeat,
+            )
+        }
+        _position.value = positionMs.toDuration(DurationUnit.MILLISECONDS)
+    }
+
+    /** Called when Spotify takes the player while offline playback had it; set by OfflinePlayback. */
+    @Volatile
+    var onOfflineDisplaced: (() -> Unit)? = null
+
+    @Volatile
+    private var offlineSince = 0L
+
+    /**
+     * Offline playback had the player and Spotify is playing now (transfer to this
+     * phone, Soloist started elsewhere): Spotify gets it back. Not in the first
+     * seconds, while the pause sent when offline playback started is under way.
+     */
+    private fun displacedBy(playing: Boolean): Boolean {
+        if (!offlineActive || !playing) return false
+        if (System.currentTimeMillis() - offlineSince < 8_000) return false
+        _state.update { if (it.owner == PlaybackOwner.OFFLINE) PlaybackState() else it }
+        onOfflineDisplaced?.invoke()
+        return true
+    }
+
+    fun endOffline() {
+        _state.update { if (it.owner == PlaybackOwner.OFFLINE) PlaybackState() else it }
+    }
+
     fun connectUnavailable() {
+        if (offlineActive) return
         _state.update { PlaybackState() }
         _position.value = Duration.ZERO
     }
 
     fun applyConnectPlayback(snapshot: ConnectPlayback) {
+        if (offlineActive && !displacedBy(snapshot.playing)) return
         val previousUri = _state.value.currentAudio?.uri
         if (snapshot.uri.isNotBlank() && previousUri != snapshot.uri) restorePlayer()
 
@@ -282,8 +347,10 @@ class PlaybackStateHolder @Inject constructor() {
 
 
     fun setActiveDevice(active: Boolean) {
+        if (active) displacedBy(true)
         _state.update {
-            if (active && it.owner != PlaybackOwner.LOCAL) PlaybackState(
+            if (it.owner == PlaybackOwner.OFFLINE) it
+            else if (active && it.owner != PlaybackOwner.LOCAL) PlaybackState(
                 owner = PlaybackOwner.LOCAL,
                 isActiveDevice = true, localGeneration = localGeneration.incrementAndGet()
             )

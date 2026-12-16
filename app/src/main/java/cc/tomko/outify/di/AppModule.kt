@@ -54,6 +54,14 @@ object AppModule {
     fun provideImageLoader(@ApplicationContext context: Context): ImageLoader {
         return ImageLoader.Builder(context)
             .crossfade(true)
+            .components {
+                add(
+                    cc.tomko.outify.offline.OfflineCoverInterceptor(
+                        context.filesDir.resolve("offline/covers"),
+                        cc.tomko.outify.utils.PinnedImages.dir(context),
+                    )
+                )
+            }
             .memoryCache(
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.10)
