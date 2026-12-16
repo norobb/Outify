@@ -768,4 +768,16 @@
     <string name="settings_smart_shuffle_desc">For downloaded music: shuffle spreads out songs by the same artist and saves recently heard songs for later</string>
     <string name="search_section_profiles">Profiles</string>
     <string name="search_profile_followers">%1$d followers</string>
+    <string name="recap_title">Your recap</string>
+    <string name="recap_teaser">Your top artists, songs and listening time</string>
+    <string name="recap_this_year">This year</string>
+    <string name="recap_last_30_days">Last 30 days</string>
+    <string name="recap_minutes">minutes listened</string>
+    <string name="recap_plays">plays</string>
+    <string name="recap_top_artists">Top artists</string>
+    <string name="recap_top_tracks">Top songs</string>
+    <string name="recap_top_episodes">Top podcasts</string>
+    <string name="recap_play_count">%1$d plays · %2$d min</string>
+    <string name="recap_empty">Nothing here yet. Outify counts every song you listen to for 30 seconds or more.</string>
+    <string name="recap_source">Based on what you listened to with Outify on this device. Spotify\'s own Wrapped has no official interface for other apps.</string>
 </resources>

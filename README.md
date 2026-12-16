@@ -61,6 +61,7 @@ Outify is based on librespot backend allowing us to stream Spotify audio.
 - "New for you" on the home screen, built from what you play
 - Autoplay: when a song, album or playlist ends, similar music keeps playing
 - Smart shuffle for downloaded music: songs by the same artist are spread out, recently heard ones come later
+- Your recap: listening time, top artists, songs and podcasts for this year or the last 30 days
 - Sleek Material 3 design
 - Dynamic Material Theme
 

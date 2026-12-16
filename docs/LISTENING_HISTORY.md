@@ -57,3 +57,10 @@ Settings → Playback → *Smart shuffle* (on by default), for downloaded music
 order): each artist's tracks are spread evenly over the order, with a random
 start and some jitter, and tracks heard in the last three days move back.
 Streaming keeps Spotify's own shuffle.
+
+## Recap
+Home → *Your recap* (`ui/screens/RecapScreen.kt`): minutes, plays, top five
+artists and songs and top three podcasts, for this year or the last 30 days.
+It only covers what was played with Outify on this device. Minutes count the
+full length of every recorded play, so they can be a little high for skipped
+songs.
