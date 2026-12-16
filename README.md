@@ -1,10 +1,14 @@
 <!-- markdownlint-disable -->
+> [!NOTE]
+> This is **norobb's fork** of [iTomKo/Outify](https://github.com/iTomKo/Outify). It adds Android Auto, Spotify Soloist playback, offline listening and more on top of upstream.
+> Fork builds are on the [releases page](https://github.com/norobb/Outify/releases). They are signed with a different key than the official builds, so uninstall an official build before installing one.
+
 > [!WARNING]
-> Starting from **September 1st 2026** old Spotify credentials will be revoked. Users on version **< 1.8.0** will no longer be able to stream audio.
-> To keep streaming audio, update the app and follow [guides](https://github.com/iTomKo/Outify/blob/master/docs/MIGRATING.md).
+> Since **September 1st 2026** old Spotify credentials are revoked. Versions **< 1.8.0** can no longer stream audio.
+> Update the app and follow the [migration guide](./docs/MIGRATING.md).
 
 <div align="center">
-  <a href="https://github.com/iTomKo/Outify">
+  <a href="https://github.com/norobb/Outify">
     <img src="./.github/logo.svg" alt="Outify" width="150">
   </a>
   <h1 align="center">
@@ -13,13 +17,14 @@
   <p>
     <br />
     <strong>
-      Implementation of 
+      Android Spotify client built on
       <a href="https://github.com/librespot-org/librespot/">librespot</a>
-      for Spotify streaming 
     </strong>
   </p>
 
   <p>
+    <a href="https://github.com/norobb/Outify/releases">Download</a>
+    ·
     <a href="https://github.com/iTomKo/Outify/issues/new?assignees=&labels=bug&projects=&template=bug_report.yml">Report Bug</a>
     ·
     <a href="https://github.com/iTomKo/Outify/issues/new?template=feature_request.md">Request Feature</a>
@@ -34,41 +39,51 @@
   ![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)
 
   [![GitHub License](https://img.shields.io/github/license/iTomKo/Outify?style=for-the-badge&label=%20)](https://www.gnu.org/licenses/gpl-3.0)
-  [![GitHub Issues or Pull Requests](https://img.shields.io/github/issues/iTomKo/Outify?style=for-the-badge)](https://github.com/iTomKo/Outify/issues)
-  [![Weblate project translated](https://img.shields.io/weblate/progress/outify?server=https%3A%2F%2Ftranslate.codeberg.org&style=for-the-badge)](https://translate.codeberg.org/engage/outify/)
+  [![GitHub Release](https://img.shields.io/github/v/release/norobb/Outify?style=for-the-badge)](https://github.com/norobb/Outify/releases)
 </div>
 
 ### Information
-Third party open source Android Spotify client with Material 3 using librespot Rust
+Third-party, open-source Android Spotify client with Material 3, using librespot (Rust) for playback.
 
 > [!WARNING]
 > Outify is still in early development.
-> Any contributions are welcomed.
+> Contributions are welcome.
 
 > [!NOTE]
-> Outify requires premium Spotify account!
-> No support will be provided for non-premium users.
+> Outify requires a Spotify Premium account.
+> No support is provided for free accounts.
 
 ### Features
-Outify is based on librespot backend allowing us to stream Spotify audio.
-
-- Searching Spotify
-- Streaming S16 audio
-- Playback through Spotify Soloist (Spotify's official player) for accounts that librespot can no longer stream, with selectable streaming quality up to lossless, see [SOLOIST.md](https://github.com/iTomKo/Outify/blob/master/docs/SOLOIST.md)
-- Viewing playlists, albums, artists, your library
-- Offline listening (alpha): download playlists, albums and liked songs, in AAC or lossless FLAC, see [OFFLINE.md](https://github.com/iTomKo/Outify/blob/master/docs/OFFLINE.md)
+**Listening**
+- Streaming through librespot, or through Spotify Soloist (Spotify's official player) for accounts that librespot can no longer stream, with quality up to lossless, see [SOLOIST.md](./docs/SOLOIST.md)
+- Autoplay: after a single song, album or playlist, similar music keeps playing
+- Smart shuffle for downloaded music: spreads out songs by the same artist and plays recently heard songs later
+- Offline listening (alpha): download playlists, albums and liked songs in AAC or lossless FLAC, see [OFFLINE.md](./docs/OFFLINE.md)
     - downloads run in the background and are never shown as playback; your own music keeps playing
     - offline, the library shows what is downloaded, and your name and profile picture stay
-- Sleek Material 3 design
-- Dynamic Material Theme
+- Jams, queue, radio and synced lyrics
+
+**Finding music**
+- Search ranked by your listening taste: the version of a song closest to what you usually play comes first, and podcast searches show shows and episodes first
+- Search for other users' profiles
+- "New for you" on the home screen, based on what you listen to
+- Your recap: minutes, plays, top artists, songs and podcasts for the year or the last 30 days
+
+**Everywhere**
+- Android Auto: home, recently played, liked songs, playlists, albums, artists, recommendations and search
+- Gemini and Google Assistant: "Play … on Outify"
+- Home-screen widget with recommendations, and app shortcuts
+- Sleek Material 3 design with dynamic theme
 
 ### Contributing
-Please take a look at [CONTRIBUTING.md](https://github.com/iTomKo/Outify/blob/master/docs/CONTRIBUTING.md)
+Please take a look at [CONTRIBUTING.md](./docs/CONTRIBUTING.md)
 
 ### Help & Support
-Contact us through Github:
-- via [issues](https://github.com/iTomKo/Outify/issues) for reports, feature requests, bug reports, ..
-- via [discussions](https://github.com/iTomKo/Outify/discussions) for help with the application.
+Contact upstream through GitHub:
+- [issues](https://github.com/iTomKo/Outify/issues) for bug reports and feature requests
+- [discussions](https://github.com/iTomKo/Outify/discussions) for help with the application
+
+Problems that only happen in this fork's builds (Soloist, offline, Android Auto, …) go to [this fork's issues](https://github.com/norobb/Outify/issues).
 
 ### Roadmap
 - [x] raw PCM streaming
@@ -91,29 +106,33 @@ Contact us through Github:
 - [x] lossless streaming (through Soloist)
 - [x] media notification
 - [x] keep alive lifecycle
+- [x] Android Auto, voice control and home-screen widget
+- [x] autoplay and smart shuffle
+- [x] personalised search, recommendations and recap
 
 ### Screenshots
 <p>
-    <img src="docs/images/playerscreen.png" alt="Player interface" width="200" hspace="10"/>
-    <img src="docs/images/lyrics.png" alt="Player interface" width="200" hspace="10"/>
+    <img src="docs/images/playerscreen.png" alt="Player" width="200" hspace="10"/>
+    <img src="docs/images/lyrics.png" alt="Lyrics" width="200" hspace="10"/>
     <img src="docs/images/artist.png" alt="Artist view" width="200" hspace="10"/>
-    <img src="docs/images/liked.png" alt="Liked view" width="200" hspace="10"/>
+    <img src="docs/images/liked.png" alt="Liked songs" width="200" hspace="10"/>
 </p>
 
 [View entire gallery](./docs/images/)
 
-### Translation
-We use Weblate to translate *Outify*. For more details or to submit translations, visit our [Weblate page](https://translate.codeberg.org/engage/outify/).
-[![Translation status](https://translate.codeberg.org/widget/outify/multi-auto.svg)](https://translate.codeberg.org/engage/outify/)
+### Language
+This fork's builds are English only. Upstream Outify is translated on [Weblate](https://translate.codeberg.org/engage/outify/).
 
 ### Attribution
 [librespot-org/librespot](https://github.com/librespot-org/librespot) for providing the required backend
 
 [PixelPlay](https://github.com/theovilardo/PixelPlayer/) for UI, UX inspiration
 
-[OuterTune](https://github/OuterTune/OuterTune) for UI, UX inspiration
+[OuterTune](https://github.com/OuterTune/OuterTune) for UI, UX inspiration
 
 [lrc.red](https://lrc.red) for time synced lyrics
+
+[ReccoBeats](https://reccobeats.com) for track recommendations
 
 Google for Jetpack Compose, Material Components and Icons
 
@@ -121,5 +140,5 @@ Google for Jetpack Compose, Material Components and Icons
 Outify is not affiliated with Spotify, Google or librespot in any way. Usage of this app **can** be against Spotify ToS.
 Use at your own risk.
 
-Made with ❤️ by TomKo
-
+Made with ❤️ by TomKo<br>
+Edited by norobb
