@@ -46,7 +46,8 @@ target.
 The player shows what was sent at once (`PlaybackStateHolder.applySoloistCommand`).
 Connect samples keep arriving every 500 ms; one taken before Soloist acted
 would flip the button back, so the sent values win until Spotify agrees or two
-seconds pass.
+seconds pass. A skip shows the new song starting from 0 at once; samples that
+still report the old song are held off until the new one arrives.
 
 Adding to the queue goes over the socket while Soloist plays. Before its socket
 is up (Soloist just started, nothing playing yet), tracks go to the Soloist
