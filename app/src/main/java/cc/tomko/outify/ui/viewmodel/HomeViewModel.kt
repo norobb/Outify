@@ -60,10 +60,17 @@ class HomeViewModel @Inject constructor(
     likedDao: LikedDao,
     private val settingsRepository: cc.tomko.outify.data.repository.SettingsRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
+    private val discoveryRepository: cc.tomko.outify.data.repository.DiscoveryRepository,
 ) : ViewModel() {
     private val coordinator =
         HomeFeedCoordinator(client, sessions, viewModelScope, library::observe)
-    val uiState = coordinator.state
+    private val discovery = MutableStateFlow<cc.tomko.outify.core.home.HomeSection?>(null)
+
+    /** Spotify's feed with Outify's own "New for you" shelf on top. */
+    val uiState = kotlinx.coroutines.flow.combine(coordinator.state, discovery) { feed, mine ->
+        if (mine == null || feed.lease == null) feed
+        else feed.copy(sections = listOf(mine) + feed.sections.filter { it.id != mine.id })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, coordinator.state.value)
     val trackMetadata = HomeTrackMetadata(uiState, sessions, viewModelScope) { uris ->
         withContext(Dispatchers.IO) { metadata.getTrackMetadata(uris) }
     }.state
@@ -91,6 +98,10 @@ class HomeViewModel @Inject constructor(
 
     init {
         refreshPlaybackLoginState()
+        // Discovery needs a logged-in session for its Spotify calls.
+        viewModelScope.launch {
+            sessions.current.collect { if (it != null) loadDiscovery(force = false) }
+        }
         // Keeps the home screen recommendations widget in step with the feed shown in the app.
         viewModelScope.launch {
             uiState.map { it.pickedAlbums + it.sections.flatMap { s -> s.items } }
@@ -142,7 +153,22 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun refresh() = coordinator.refresh()
+    fun refresh() {
+        coordinator.refresh()
+        loadDiscovery(force = true)
+    }
+
+    private var discoveryAccount: String? = null
+
+    private fun loadDiscovery(force: Boolean) = viewModelScope.launch {
+        val account = sessions.current.value?.session?.accountId ?: return@launch
+        // Another account must not see the previous one's shelf while its own loads.
+        if (account != discoveryAccount) discovery.value = null
+        discoveryAccount = account
+        discovery.value = discoveryRepository.section(
+            account, appContext.getString(cc.tomko.outify.R.string.home_discovery), force
+        )
+    }
 
     fun retry() {
         if (sessions.current.value == null) viewModelScope.launch {

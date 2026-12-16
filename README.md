@@ -58,6 +58,7 @@ Outify is based on librespot backend allowing us to stream Spotify audio.
 - Offline listening: download playlists, albums and liked songs (AAC or lossless FLAC) and play them without a connection, see [OFFLINE.md](https://github.com/iTomKo/Outify/blob/master/docs/OFFLINE.md)
 - Viewing playlists, albums, artists, your library
 - Android Auto, voice play through Google Assistant / Gemini, a home-screen widget and app shortcuts, see [ANDROID_AUTO.md](https://github.com/iTomKo/Outify/blob/master/docs/ANDROID_AUTO.md)
+- "New for you" on the home screen, built from what you play
 - Sleek Material 3 design
 - Dynamic Material Theme
 
@@ -114,6 +115,8 @@ We use Weblate to translate *Outify*. For more details or to submit translations
 [OuterTune](https://github/OuterTune/OuterTune) for UI, UX inspiration
 
 [lrc.red](https://lrc.red) for time synced lyrics
+
+[ReccoBeats](https://reccobeats.com) for track recommendations
 
 Google for Jetpack Compose, Material Components and Icons
 

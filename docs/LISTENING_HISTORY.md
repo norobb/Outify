@@ -36,3 +36,17 @@ plays of the last 180 days (`ln(1 + plays) × 2`) plus liked songs
 - **Top result**: the first item of the leading section, when its text matches.
 - **Profiles**: other users, through Pathfinder's `searchUsers`
   (`rust/librespot-ffi/src/spotify/search.rs`).
+
+## "New for you"
+`data/repository/DiscoveryRepository.kt`, a shelf above Spotify's home sections:
+- **Seeds**: the five most played tracks of the last 60 days, topped up with
+  the newest liked songs when there are fewer than three.
+- **Sources**: Spotify's radio for the first three seeds, and
+  [ReccoBeats](https://reccobeats.com)
+  (`GET api.reccobeats.com/v1/track/recommendation`). ReccoBeats receives the
+  seed track IDs only: no account, no key, no history.
+- **Filter**: anything already played or liked is dropped, at most two tracks
+  per artist, 20 in total.
+- The artists found also count a little towards the taste profile
+  ("adjacent" artists), so search can rank them up.
+- Cached per account for six hours; pull to refresh rebuilds it.
