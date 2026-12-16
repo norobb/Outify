@@ -9,6 +9,7 @@ import androidx.media3.common.util.UnstableApi
 import cc.tomko.outify.core.RadioResult
 import cc.tomko.outify.core.SpClient
 import cc.tomko.outify.core.connect.ConnectCommand
+import cc.tomko.outify.core.jam.JamClient
 import cc.tomko.outify.core.connect.ConnectPlay
 import cc.tomko.outify.core.connect.ConnectPlaybackMonitor
 import cc.tomko.outify.core.connect.PlaybackRoute
@@ -63,6 +64,7 @@ class SpircWrapper @Inject constructor(
     private val savedQueueRepository: SavedQueueRepository,
     private val json: Json,
     val connectPlayback: ConnectPlaybackMonitor,
+    private val jam: JamClient,
     private val offlinePlaybackProvider: dagger.Lazy<OfflinePlayback>,
 ) : ISpircWrapper {
     /** Downloaded tracks, played without Spotify; see [OfflinePlayback]. */
@@ -160,6 +162,32 @@ class SpircWrapper @Inject constructor(
                 else connectPlayback.submit(route.command)
             }
         }
+    }
+
+    /**
+     * In a Jam the queue is the host's player queue and tracks go in through the Jam.
+     * null: not in a Jam. Guests may add; removing or reordering is not supported.
+     */
+    private fun queueInJam(uris: List<String>): Boolean? {
+        if (jam.state.value == null) return null
+        if (uris.isEmpty()) return false
+        scope.launch(Dispatchers.IO) {
+            try {
+                uris.forEach { jam.addToQueue(it) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "add to the Jam queue failed: ${error.message}")
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(cc.tomko.outify.R.string.jam_queue_failed, error.message ?: "?"),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+        return true
     }
 
     /** The in-app Soloist player's device id while it has playback and its local socket is up. */
@@ -424,6 +452,7 @@ class SpircWrapper @Inject constructor(
             uris.firstOrNull()?.let { scope.launch { offline.playNext(it) } }
             return true
         }
+        queueInJam(uris.toList())?.let { return it }
         if (!requireReady("setQueue")) return false
         // Remote queue editing is not implemented; it must not steal playback.
         if (connectPlayback.snapshot.value?.let { it.isLocal || it.target.deviceId.isBlank() } != true) return false
@@ -540,6 +569,7 @@ class SpircWrapper @Inject constructor(
             spotifyUri?.let { scope.launch { offline.playNext(it) } }
             return spotifyUri != null
         }
+        queueInJam(listOfNotNull(spotifyUri))?.let { return it }
         soloistDevice()?.let { return spotifyUri != null && SoloistManager.addToQueue(spotifyUri) }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         if (!requireReady("addToQueue")) return false
@@ -737,6 +767,8 @@ class SpircWrapper @Inject constructor(
      */
     override suspend fun playNext(trackUri: String): Boolean {
         if (offlineActive) return offline.playNext(trackUri)
+        // Connect cannot insert at the front of a Jam's queue, so it goes after what is queued already.
+        queueInJam(listOf(trackUri))?.let { return it }
         return try {
             withContext(Dispatchers.IO) {
                 val nextTracks: List<QueueTrackDto> = nextTracks()

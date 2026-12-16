@@ -121,6 +121,17 @@ let go of, and mainloops and contexts are not freed (a stream let go of after
 them still reaches them); freed memory read there crashed Soloist (SIGSEGV)
 whenever playback moved to another device.
 
+## Jam queue
+
+While this account is in a Jam, `addToQueue`, `playNext` and `setQueue` add the
+tracks to the Jam's queue (`JamClient.addToQueue`, a
+`POST /social-connect/v2/sessions/<id>/commands/from/<device>` with an
+`add_to_queue` command, as guests may do). Removing or reordering other
+people's tracks is not implemented: how Spotify allows it (and what the host's
+"let others change what's playing" setting does) is not documented, and the
+endpoint is unofficial. The body shape is taken from a third-party client
+(Starless) and is untested here.
+
 ## Building
 
 `../buildSoloistRuntime.sh` does all of it. The pieces are one Cargo workspace
