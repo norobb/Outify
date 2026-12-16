@@ -190,6 +190,17 @@ class SpircWrapper @Inject constructor(
         return true
     }
 
+    /**
+     * Appends [uris] to the queue of the in-app Soloist player over its local socket. null: Soloist
+     * is off, take the normal route. false: it is on but not the playing device, and hidden
+     * librespot must not be edited or activated instead.
+     */
+    private fun queueOnSoloist(uris: List<String>): Boolean? {
+        if (!SoloistManager.isEnabled()) return null
+        if (soloistDevice() == null || uris.isEmpty()) return false
+        return uris.all { SoloistManager.addToQueue(it) }
+    }
+
     /** The in-app Soloist player's device id while it has playback and its local socket is up. */
     private fun soloistDevice(): String? =
         connectPlayback.snapshot.value?.target?.deviceId?.takeIf { SoloistManager.drivesLocally(it) }
@@ -453,6 +464,7 @@ class SpircWrapper @Inject constructor(
             return true
         }
         queueInJam(uris.toList())?.let { return it }
+        queueOnSoloist(uris.toList())?.let { return it }
         if (!requireReady("setQueue")) return false
         // Remote queue editing is not implemented; it must not steal playback.
         if (connectPlayback.snapshot.value?.let { it.isLocal || it.target.deviceId.isBlank() } != true) return false
@@ -465,6 +477,8 @@ class SpircWrapper @Inject constructor(
     @Synchronized
     override fun localLoad(uri: String): Boolean {
         loadOffline(null, uri, shuffle = false)?.let { return it }
+        // Soloist cannot play a local file, and activating hidden librespot would steal playback.
+        if (SoloistManager.isEnabled()) return false
         if (!requireReady("localLoad")) return false
         if (connectPlayback.snapshot.value?.let { it.isLocal || it.target.deviceId.isBlank() } != true) return false
         playByUser()
@@ -571,6 +585,7 @@ class SpircWrapper @Inject constructor(
         }
         queueInJam(listOfNotNull(spotifyUri))?.let { return it }
         soloistDevice()?.let { return spotifyUri != null && SoloistManager.addToQueue(spotifyUri) }
+        if (SoloistManager.isEnabled()) return false // not the playing device; hidden librespot has no queue to edit
         if (!playbackStateHolder.localPlaybackAllowed) return false
         if (!requireReady("addToQueue")) return false
 
@@ -769,6 +784,8 @@ class SpircWrapper @Inject constructor(
         if (offlineActive) return offline.playNext(trackUri)
         // Connect cannot insert at the front of a Jam's queue, so it goes after what is queued already.
         queueInJam(listOf(trackUri))?.let { return it }
+        // On Soloist it also goes after what is queued already (Connect cannot insert at the front).
+        queueOnSoloist(listOf(trackUri))?.let { return it }
         return try {
             withContext(Dispatchers.IO) {
                 val nextTracks: List<QueueTrackDto> = nextTracks()

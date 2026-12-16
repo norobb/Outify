@@ -121,6 +121,30 @@ let go of, and mainloops and contexts are not freed (a stream let go of after
 them still reaches them); freed memory read there crashed Soloist (SIGSEGV)
 whenever playback moved to another device.
 
+## Limitations and what is missing for a full client
+
+While Soloist is enabled it *is* the phone's Connect device and librespot's own
+device is hidden, so playback features are routed to Soloist (`SpircWrapper`:
+`loadOnSoloist`, `queueOnSoloist`, `routeRemote`) and hidden librespot is never
+edited or activated for them.
+
+Done: start a context or track, transport, volume, seek, shuffle, repeat, and
+add to queue (over Soloist's local socket).
+
+Not done, in the order they would matter:
+
+1. **Play next and `setQueue`** append after what is queued already: Connect has
+   no "insert at front" without the queue's current revision (`set_queue` needs
+   `queue_revision`, `next_tracks`, `prev_tracks`). Replacing or removing queued
+   tracks is not possible either.
+2. **Reading the Soloist queue.** The queue sheet and "next tracks" read
+   librespot's state, which is empty while Soloist plays.
+3. **Local files** (`localLoad`) are refused: Soloist cannot play them.
+4. **Queue errors** are not reported; a refused command is silent.
+5. **Hardening.** See "Security model": no filesystem/syscall sandbox, and the
+   control socket is unauthenticated.
+6. **Not verified on every account type or device.**
+
 ## Jam queue
 
 While this account is in a Jam, `addToQueue`, `playNext` and `setQueue` add the
