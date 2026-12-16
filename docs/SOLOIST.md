@@ -35,6 +35,23 @@ these accounts. Outify runs the official arm64 Linux build on the phone.
     volume keys act on the media stream at once; Spotify is told over the local
     WebSocket. The PCM is not scaled by Soloist's volume (`'V'` packets instead).
 
+## Controls
+While Soloist has playback, Outify talks to it directly over its local
+WebSocket API instead of sending Connect commands through Spotify's servers:
+play/pause, skip, seek, volume, shuffle, repeat, add to queue and starting a
+context (`SoloistManager.command`, routed in `ConnectPlaybackMonitor.submit`).
+That saves a round trip through Spotify and cannot fail with a stale Connect
+target.
+
+The player shows what was sent at once (`PlaybackStateHolder.applySoloistCommand`).
+Connect samples keep arriving every 500 ms; one taken before Soloist acted
+would flip the button back, so the sent values win until Spotify agrees or two
+seconds pass.
+
+Adding to the queue goes over the socket while Soloist plays. Before its socket
+is up (Soloist just started, nothing playing yet), tracks go to the Soloist
+device through Spotify Connect instead, as before.
+
 ## Quality and normalization
 Soloist follows Outify's own settings (Settings → Playback → Audio settings):
 the bitrate choice, including **Lossless** (FLAC up to 24 bit where Spotify
