@@ -761,4 +761,6 @@
     <string name="offline_library_empty">Nothing downloaded yet. Downloaded playlists, albums and liked songs show up here when you are offline.</string>
     <string name="offline_library_count">%1$d of %2$d songs downloaded</string>
     <string name="offline_notification_overall">%1$d of %2$d</string>
+    <string name="search_section_profiles">Profiles</string>
+    <string name="search_profile_followers">%1$d followers</string>
 </resources>

@@ -823,6 +823,30 @@ fun SharedTransitionScope.SearchScreen(
                                     modifier = Modifier.animateItem()
                                 )
                             }
+
+                            is SearchUiModel.ProfileItem -> {
+                                val profile = item.profile
+                                androidx.compose.material3.ListItem(
+                                    headlineContent = { Text(profile.name ?: profile.uri.substringAfterLast(':')) },
+                                    supportingContent = {
+                                        Text(
+                                            profile.followersCount?.let {
+                                                stringResource(R.string.search_profile_followers, it)
+                                            } ?: stringResource(R.string.search_section_profiles)
+                                        )
+                                    },
+                                    leadingContent = {
+                                        cc.tomko.outify.ui.components.SmartImage(
+                                            url = profile.imageUrl,
+                                            imageSize = 48.dp,
+                                            shape = CircleShape,
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .clickable { backStack.add(Route.ProfileScreen(profile.uri)) }
+                                )
+                            }
                         }
                     }
                 }
@@ -1249,6 +1273,7 @@ private fun applyFiltersToSectionedResults(
                 is SearchUiModel.PlaylistItem -> showPlaylists
                 is SearchUiModel.EpisodeItem -> showEpisodes
                 is SearchUiModel.ShowItem -> showShows
+                is SearchUiModel.ProfileItem -> true
                 is SearchUiModel.SkeletonItem -> true
                 is SearchUiModel.SectionHeader -> true
             }

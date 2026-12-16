@@ -63,6 +63,9 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
     lateinit var spircController: SpircController
 
     @Inject
+    lateinit var tasteProfile: cc.tomko.outify.data.repository.TasteProfile
+
+    @Inject
     lateinit var settingsRepository: SettingsRepository
 
     @Inject
@@ -121,5 +124,6 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
             spircController.start()
             userProfileCache.start(appScope)
         }
+        tasteProfile.startRecording(appScope)
     }
 }

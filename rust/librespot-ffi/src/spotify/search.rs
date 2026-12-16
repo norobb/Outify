@@ -13,6 +13,7 @@ enum SearchType {
     Show,
     Episode,
     Audiobook,
+    User,
 }
 
 impl SearchType {
@@ -25,6 +26,7 @@ impl SearchType {
             "show" => Ok(Self::Show),
             "episode" => Ok(Self::Episode),
             "audiobook" => Ok(Self::Audiobook),
+            "user" => Ok(Self::User),
             _ => Err(Error::invalid_argument(format!(
                 "unsupported search type: {value}"
             ))),
@@ -40,6 +42,7 @@ impl SearchType {
             Self::Show => "searchPodcasts",
             Self::Episode => "searchEpisodes",
             Self::Audiobook => "searchAudiobooks",
+            Self::User => "searchUsers",
         }
     }
 
@@ -52,6 +55,7 @@ impl SearchType {
             Self::Show => "podcasts",
             Self::Episode => "episodes",
             Self::Audiobook => "audiobooks",
+            Self::User => "users",
         }
     }
 
@@ -71,6 +75,10 @@ impl SearchType {
             | (Self::Show, Some("Podcast"), Ok(SpotifyUri::Show { .. }))
             | (Self::Episode, Some("Episode"), Ok(SpotifyUri::Episode { .. }))
             | (Self::Audiobook, Some("Audiobook"), Ok(SpotifyUri::Show { .. })) => true,
+            // Profiles are `spotify:user:<username>`; usernames are not base62 ids.
+            (Self::User, Some("User"), _) => uri
+                .strip_prefix("spotify:user:")
+                .is_some_and(|name| !name.is_empty()),
             (Self::Audiobook, Some("Audiobook"), _) => uri
                 .strip_prefix("spotify:audiobook:")
                 .is_some_and(|id| SpotifyId::from_base62(id).is_ok()),
@@ -198,6 +206,7 @@ mod tests {
         assert_eq!(variables["offset"], 20);
         assert_eq!(variables["limit"], 37);
         assert_eq!(SearchType::Show.operation(), "searchPodcasts");
+        assert_eq!(SearchType::parse("user").unwrap().operation(), "searchUsers");
         assert_eq!(
             SearchRequest::new("q", "album", None, None)
                 .unwrap()
@@ -245,6 +254,17 @@ mod tests {
                 Vec::<String>::new()
             );
         }
+    }
+
+    #[test]
+    fn decodes_user_profiles_by_username() {
+        let data = json!({"searchV2":{"users":{"items":[
+            {"data":{"__typename":"User","uri":"spotify:user:noah"}},
+            {"data":{"__typename":"User","uri":"spotify:user:"}},
+            {"data":{"__typename":"Artist","uri":"spotify:user:fake"}},
+            {"data":{"__typename":"User","uri":"spotify:user:noah"}},
+        ]}}});
+        assert_eq!(decode(&data, SearchType::User).unwrap(), ["spotify:user:noah"]);
     }
 
     #[tokio::test]
