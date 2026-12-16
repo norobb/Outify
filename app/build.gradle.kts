@@ -78,6 +78,11 @@ extensions.configure<ApplicationExtension>("android") {
         }
     }
 
+    // Fork policy: English only. Drops every translation (app and libraries) from the APK.
+    androidResources {
+        localeFilters += "en"
+    }
+
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
