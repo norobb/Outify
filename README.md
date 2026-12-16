@@ -52,7 +52,7 @@ Third party open source Android Spotify client with Material 3 using librespot R
 ### Features
 Outify is based on librespot backend allowing us to stream Spotify audio.
 
-- Searching Spotify
+- Searching Spotify, ranked by your listening taste, with a top result, podcast-aware queries and user profiles, see [LISTENING_HISTORY.md](https://github.com/iTomKo/Outify/blob/master/docs/LISTENING_HISTORY.md)
 - Streaming S16 audio
 - Playback through Spotify Soloist (Spotify's official player) for accounts that librespot can no longer stream, in up to lossless quality, see [SOLOIST.md](https://github.com/iTomKo/Outify/blob/master/docs/SOLOIST.md)
 - Offline listening: download playlists, albums and liked songs (AAC or lossless FLAC) and play them without a connection, see [OFFLINE.md](https://github.com/iTomKo/Outify/blob/master/docs/OFFLINE.md)

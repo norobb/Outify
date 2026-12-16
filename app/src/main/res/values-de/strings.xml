@@ -169,4 +169,6 @@
     <string name="offline_library_count">%1$d von %2$d Songs heruntergeladen</string>
     <string name="bitrate_lossless">Verlustfrei (FLAC, mit Spotify Soloist)</string>
     <string name="offline_notification_overall">%1$d von %2$d</string>
+    <string name="search_section_profiles">Profile</string>
+    <string name="search_profile_followers">%1$d Follower</string>
 </resources>
