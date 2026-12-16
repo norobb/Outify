@@ -121,7 +121,7 @@ Problems that only happen in this fork's builds (Soloist, offline, Android Auto,
 [View entire gallery](./docs/images/)
 
 ### Language
-This fork's builds are English only. Upstream Outify is translated on [Weblate](https://translate.codeberg.org/engage/outify/).
+Translations come from upstream (Weblate): [translate.codeberg.org/engage/outify](https://translate.codeberg.org/engage/outify/). This fork adds German strings for its own features.
 
 ### Attribution
 [librespot-org/librespot](https://github.com/librespot-org/librespot) for providing the required backend
