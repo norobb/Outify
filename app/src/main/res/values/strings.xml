@@ -31,6 +31,7 @@
     <string name="media_notification_channel_description">Controls for audio playback</string>
     <string name="search_section_tracks">Tracks</string>
     <string name="search_section_top">Top result</string>
+    <string name="home_discovery">New for you</string>
     <string name="search_section_artists">Artists</string>
     <string name="search_section_albums">Albums</string>
     <string name="search_section_playlists">Playlists</string>
