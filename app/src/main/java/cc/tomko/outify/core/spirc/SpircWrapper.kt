@@ -191,14 +191,28 @@ class SpircWrapper @Inject constructor(
     }
 
     /**
-     * Appends [uris] to the queue of the in-app Soloist player over its local socket. null: Soloist
-     * is off, take the normal route. false: it is on but not the playing device, and hidden
-     * librespot must not be edited or activated instead.
+     * Appends [uris] to the in-app Soloist player's queue. null: Soloist is off, take the normal
+     * route. false: it is on but cannot take the tracks; hidden librespot must not be edited or
+     * activated instead. While Soloist has playback the tracks go over its local socket; otherwise
+     * (socket not up yet) they go through Spotify Connect to the Soloist device, in the background.
      */
     private fun queueOnSoloist(uris: List<String>): Boolean? {
         if (!SoloistManager.isEnabled()) return null
-        if (soloistDevice() == null || uris.isEmpty()) return false
-        return uris.all { SoloistManager.addToQueue(it) }
+        if (uris.isEmpty()) return false
+        if (soloistDevice() != null) return uris.all { SoloistManager.addToQueue(it) }
+        val deviceId = SoloistManager.state.value.takeIf { it.ready }?.deviceId ?: return false
+        scope.launch(Dispatchers.IO) {
+            if (!addAllToQueue(deviceId, uris, spClient::addToQueueOnDevice)) {
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(cc.tomko.outify.R.string.soloist_play_failed, "could not add to the queue"),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+        return true
     }
 
     /** The in-app Soloist player's device id while it has playback and its local socket is up. */
@@ -584,8 +598,7 @@ class SpircWrapper @Inject constructor(
             return spotifyUri != null
         }
         queueInJam(listOfNotNull(spotifyUri))?.let { return it }
-        soloistDevice()?.let { return spotifyUri != null && SoloistManager.addToQueue(spotifyUri) }
-        if (SoloistManager.isEnabled()) return false // not the playing device; hidden librespot has no queue to edit
+        queueOnSoloist(listOfNotNull(spotifyUri))?.let { return it }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         if (!requireReady("addToQueue")) return false
 

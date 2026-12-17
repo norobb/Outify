@@ -34,7 +34,7 @@ object SoloistDownload {
      * Blocking. [onProgress] gets 0..1 (or null while the size is unknown).
      * Returns whether a binary is in place afterwards.
      */
-    // Synchronized: the initial download, the daily check and an expired-build refresh must not interleave.
+    // Synchronized: the initial download, the daily check and an expired-build refresh share one temp file.
     @Synchronized
     fun fetch(context: Context, force: Boolean = false, onProgress: (Float?) -> Unit = {}): Boolean {
         val prefs = prefs(context)

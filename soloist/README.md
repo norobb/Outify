@@ -124,6 +124,21 @@ whenever playback moved to another device.
 ## Limitations and what is missing for a full client
 
 While Soloist is enabled it *is* the phone's Connect device and librespot's own
+<<<<<<< HEAD
+device is hidden, so every playback feature has to be routed to Soloist
+(`SpircWrapper`: `loadOnSoloist`, `queueOnSoloist`, `routeRemote`). Hidden
+librespot is never edited or activated for them.
+
+Done:
+
+- Start a context or track (`SpClient.playOnDevice`), transport commands,
+  volume, seek, shuffle and repeat (Connect commands to the Soloist device).
+- Add to queue (`SpClient.addToQueueOnDevice`, the `add_to_queue` Connect
+  command with a `provider: queue` track).
+
+Jams: while this account is in a Jam, `addToQueue`, `playNext` and `setQueue`
+add the tracks to the Jam's queue (`JamClient.addToQueue`, a
+=======
 device is hidden, so playback features are routed to Soloist (`SpircWrapper`:
 `loadOnSoloist`, `queueOnSoloist`, `routeRemote`) and hidden librespot is never
 edited or activated for them.
@@ -149,6 +164,7 @@ Not done, in the order they would matter:
 
 While this account is in a Jam, `addToQueue`, `playNext` and `setQueue` add the
 tracks to the Jam's queue (`JamClient.addToQueue`, a
+>>>>>>> master
 `POST /social-connect/v2/sessions/<id>/commands/from/<device>` with an
 `add_to_queue` command, as guests may do). Removing or reordering other
 people's tracks is not implemented: how Spotify allows it (and what the host's
@@ -156,6 +172,29 @@ people's tracks is not implemented: how Spotify allows it (and what the host's
 endpoint is unofficial. The body shape is taken from a third-party client
 (Starless) and is untested here.
 
+<<<<<<< HEAD
+Known gaps, in the order they would matter:
+
+1. **Play next.** Connect has no "insert at front" without the queue's current
+   revision (`set_queue` needs `queue_revision`, `next_tracks`, `prev_tracks`),
+   which Outify does not read from the Soloist device. Play next therefore
+   appends after the tracks already queued. To fix it: read the device's queue
+   and revision from the Connect state, then send `set_queue`.
+2. **Replace or reorder the queue.** `setQueue` (saved queues) appends the
+   tracks after the playing one instead of replacing the queue, for the same
+   reason as above. Removing a queued track is not possible either.
+3. **Reading the Soloist queue.** The queue sheet and "next tracks" read
+   librespot's state, which is empty while Soloist plays. They need the queue
+   from the Connect state of the Soloist device.
+4. **Local files.** `localLoad` is refused: Soloist cannot play local files.
+5. **Errors.** Queue commands are fire-and-forget on a background thread; a
+   refused command is only reported as a toast.
+6. **Not run on a device.** The Connect payloads follow the `add_to_queue` shape
+   Spotify's own clients send, and are covered by unit tests of the JSON built,
+   but have not been checked against Spotify's servers for every account type.
+
+=======
+>>>>>>> master
 ## Security model
 
 Soloist is Spotify's own binary, run as a child process of Outify. What that
