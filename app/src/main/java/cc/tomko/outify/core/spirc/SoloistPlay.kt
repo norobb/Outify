@@ -25,8 +25,8 @@ internal suspend fun playOnSoloist(
     state: StateFlow<SoloistManager.State>,
     remoteDeviceId: () -> String?,
     playOnDevice: suspend (deviceId: String) -> Boolean,
-    readyTimeoutMs: Long = 15_000,
-    attempts: Int = 6,
+    readyTimeoutMs: Long = 60_000, // after a reboot Soloist needs the network and a login first
+    attempts: Int = 8,
 ): SoloistPlayResult {
     // Enabled but still starting (or reconnecting): wait rather than fall back to librespot.
     val ready = withTimeoutOrNull(readyTimeoutMs) { state.first { it.ready || !it.enabled } }

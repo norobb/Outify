@@ -1,5 +1,13 @@
 package cc.tomko.outify.ui.screens.player
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.compose.runtime.produceState
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -35,8 +43,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lyrics
@@ -128,8 +139,34 @@ fun PlayerContent(
     val uiState by viewModel.uiState.collectAsState()
     val elapsedMs by viewModel.positionMs.collectAsStateWithLifecycle()
     val forwardMilliseconds by viewModel.forwardMilliseconds.collectAsState(15_000)
+    val sleepEndsAtMs by viewModel.sleepTimerEndsAtMs.collectAsState()
 
+    // One video player for the whole app (see VideoPlayerHolder): it owns the audio while it shows.
+    val video = viewModel.video
+    val videoPlayer by video.player.collectAsState()
+    val scope = rememberCoroutineScope()
+    val episodeUri = audio?.takeIf { it.isEpisode() }?.uri
+    val hasVideo by produceState(false, episodeUri) { value = episodeUri != null && video.hasVideo(episodeUri) }
+    LaunchedEffect(episodeUri) { video.stop() }
+    LaunchedEffect(isPlaying) { if (isPlaying) video.stop() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { videoPlayer?.pause() }
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var fullscreen by remember { mutableStateOf(false) }
+    LaunchedEffect(videoPlayer == null) { if (videoPlayer == null) fullscreen = false }
+    val onToggleVideo: () -> Unit = {
+        if (videoPlayer != null) {
+            val wasPlaying = videoPlayer?.isPlaying == true
+            video.stop()?.let { viewModel.onAction(PlayerAction.SeekTo(it)) }
+            // The audio carries on where the video was.
+            if (wasPlaying && !isPlaying) viewModel.onAction(PlayerAction.PlayPause)
+        } else if (episodeUri != null) {
+            if (isPlaying) viewModel.onAction(PlayerAction.PlayPause)
+            // In landscape the video takes the whole screen.
+            if (isLandscape) fullscreen = true
+            scope.launch { video.start(episodeUri, elapsedMs) }
+        }
+    }
+
     val textColor = MaterialTheme.colorScheme.onSurface
     val artistTextColor = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -139,6 +176,9 @@ fun PlayerContent(
             isPlaying = isPlaying,
             playbackSpeed = uiState.playbackSpeed,
             setPlaybackSpeed = viewModel::setPlaybackSpeed,
+            videoPlayer = videoPlayer,
+            fullscreen = fullscreen,
+            onFullscreen = { fullscreen = it },
             modifier = modifier,
         )
     }
@@ -178,16 +218,17 @@ fun PlayerContent(
 
     val moreActions: @Composable () -> Unit = {
         MoreActionsSection(
+            isEpisode = audio?.isEpisode() == true,
             onQueueClick = { onShowQueue() },
-            onLyricsClick = { GlobalPopupController.show(PopupSpec.Lyrics(audio!!.sourceTrack!!)) },
-            onMoreClick = {
-                GlobalPopupController.show(
-                    PopupSpec.TrackInfo(
-                        audio!!.sourceTrack!!,
-                        isLiked = isFavorite
-                    )
-                )
-            }
+            onLyricsClick = { audio?.sourceTrack?.let { GlobalPopupController.show(PopupSpec.Lyrics(it)) } },
+            onInfoClick = audio?.sourceTrack?.let { track ->
+                { GlobalPopupController.show(PopupSpec.TrackInfo(track, isLiked = isFavorite)) }
+            },
+            hasVideo = hasVideo,
+            videoOn = videoPlayer != null,
+            onVideoClick = onToggleVideo,
+            sleepEndsAtMs = sleepEndsAtMs,
+            onSleepTimer = viewModel::setSleepTimer,
         )
     }
 
@@ -287,12 +328,35 @@ fun PlayerContent(
     }
 }
 
+/** The video with the system fullscreen button; [onFullscreen] is called when it is pressed. */
+@Composable
+private fun VideoSurface(
+    player: androidx.media3.exoplayer.ExoPlayer?,
+    onFullscreen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = {
+            androidx.media3.ui.PlayerView(it).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                setFullscreenButtonClickListener { onFullscreen() }
+            }
+        },
+        update = { it.player = player },
+        onRelease = { it.player = null },
+        modifier = modifier,
+    )
+}
+
 @Composable
 private fun AlbumCoverContent(
     audio: PlayableAudio?,
     isPlaying: Boolean,
     playbackSpeed: Float,
     setPlaybackSpeed: (Float) -> Unit,
+    videoPlayer: androidx.media3.exoplayer.ExoPlayer?,
+    fullscreen: Boolean,
+    onFullscreen: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
 ) {
@@ -311,11 +375,34 @@ private fun AlbumCoverContent(
             .aspectRatio(1f)
             .clip(RoundedCornerShape(18.dp))
             .background(containerColor)
-            .clickable {
-                showExtraSettings = !showExtraSettings
-            },
+            .then(
+                if (videoPlayer == null) Modifier.clickable { showExtraSettings = !showExtraSettings }
+                else Modifier
+            ),
         contentAlignment = Alignment.Center,
     ) {
+        if (videoPlayer != null) {
+            VideoSurface(videoPlayer.takeUnless { fullscreen }, onFullscreen = { onFullscreen(true) }, Modifier.fillMaxSize())
+            if (fullscreen) {
+                androidx.compose.ui.window.Dialog(
+                    onDismissRequest = { onFullscreen(false) },
+                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+                ) {
+                    val window = (LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                    DisposableEffect(window) {
+                        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+                        controller?.systemBarsBehavior =
+                            androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                        onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+                    }
+                    VideoSurface(videoPlayer, onFullscreen = { onFullscreen(false) }, Modifier.fillMaxSize().background(Color.Black))
+                }
+            }
+        }
+        if (videoPlayer != null) {
+            return@Box
+        }
         SmartImage(
             url = artworkUrl,
             monochrome = LocalUiSettings.current.monochromePlayer,
@@ -329,10 +416,12 @@ private fun AlbumCoverContent(
         )
 
         AnimatedVisibility(visible = showExtraSettings) {
-            PlaybackSpeedControl(
-                currentSpeed = playbackSpeed,
-                onSpeedChange = setPlaybackSpeed,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PlaybackSpeedControl(
+                    currentSpeed = playbackSpeed,
+                    onSpeedChange = setPlaybackSpeed,
+                )
+            }
         }
     }
 }
@@ -528,13 +617,21 @@ private fun PlayerControlsContent(
 
 @Composable
 private fun MoreActionsSection(
+    isEpisode: Boolean,
     onQueueClick: () -> Unit,
     onLyricsClick: () -> Unit,
-    onMoreClick: () -> Unit,
+    onInfoClick: (() -> Unit)?,
+    hasVideo: Boolean,
+    videoOn: Boolean,
+    onVideoClick: () -> Unit,
+    sleepEndsAtMs: Long?,
+    onSleepTimer: (Int?) -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
+    // 0 closed, 1 main menu, 2 sleep timer lengths
+    var menu by remember { mutableIntStateOf(0) }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -549,28 +646,75 @@ private fun MoreActionsSection(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onLyricsClick) {
-                Icon(
-                    imageVector = Icons.Default.Lyrics,
-                    contentDescription = stringResource(R.string.common_lyrics),
-                    tint = contentColor
-                )
+            if (!isEpisode) {
+                IconButton(onClick = onLyricsClick) {
+                    Icon(
+                        imageVector = Icons.Default.Lyrics,
+                        contentDescription = stringResource(R.string.common_lyrics),
+                        tint = contentColor
+                    )
+                }
+
+                IconButton(onClick = onQueueClick) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                        contentDescription = stringResource(R.string.common_queue),
+                        tint = contentColor
+                    )
+                }
             }
 
-            IconButton(onClick = onQueueClick) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                    contentDescription = stringResource(R.string.common_queue),
-                    tint = contentColor
-                )
+            if (hasVideo) {
+                IconButton(onClick = onVideoClick) {
+                    Icon(
+                        imageVector = if (videoOn) Icons.Rounded.Headphones else Icons.Rounded.Videocam,
+                        contentDescription = stringResource(if (videoOn) R.string.video_show_cover else R.string.video_watch),
+                        tint = if (videoOn) MaterialTheme.colorScheme.primary else contentColor
+                    )
+                }
             }
 
-            IconButton(onClick = onMoreClick) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.about_more_information),
-                    tint = contentColor
-                )
+            Box {
+                IconButton(onClick = { menu = 1 }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.about_more_information),
+                        tint = contentColor
+                    )
+                }
+                DropdownMenu(expanded = menu != 0, onDismissRequest = { menu = 0 }) {
+                    if (menu == 1) {
+                        if (onInfoClick != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.about_more_information)) },
+                                onClick = { menu = 0; onInfoClick() },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.sleep_timer)) },
+                            trailingIcon = {
+                                if (sleepEndsAtMs != null) {
+                                    val left = ((sleepEndsAtMs - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1)
+                                    Text(stringResource(R.string.sleep_timer_minutes_left, left.toInt()))
+                                }
+                            },
+                            onClick = { menu = 2 },
+                        )
+                    } else {
+                        listOf(5, 15, 30, 45, 60).forEach { minutes ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.sleep_timer_minutes, minutes)) },
+                                onClick = { menu = 0; onSleepTimer(minutes) },
+                            )
+                        }
+                        if (sleepEndsAtMs != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.sleep_timer_off)) },
+                                onClick = { menu = 0; onSleepTimer(null) },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -945,13 +1089,14 @@ private fun FullPlayerLandscapeContent(
                 .padding(paddingValues)
                 .padding(end = 12.dp)
         ) {
-            val playbackControlsHeight = maxHeight * 0.17f
+            val playbackControlsHeight = maxHeight * 0.12f
             val segmentedControlsHeight = maxHeight * 0.05f
-            val artSize = minOf(maxWidth * 0.85f, maxHeight * 0.35f)
+            val artSize = minOf(maxWidth * 0.85f, maxHeight * 0.28f)
 
             Column(
                 modifier = Modifier
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -975,9 +1120,7 @@ private fun FullPlayerLandscapeContent(
                 playbackControlsSection(playbackControlsHeight)
                 controlsSection(segmentedControlsHeight)
 
-                if (!isEpisode) {
-                    moreActions()
-                }
+                moreActions()
             }
         }
     }
@@ -1034,9 +1177,7 @@ private fun FullPlayerPortraitContent(
             playbackControlsSection(playbackControlsHeight)
             controlsSection(segmentedControlsHeight)
 
-            if (!isEpisode) {
-                moreActions()
-            }
+            moreActions()
         }
     }
 }

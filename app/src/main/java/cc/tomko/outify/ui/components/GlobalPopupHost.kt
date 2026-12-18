@@ -13,6 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -20,6 +23,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import cc.tomko.outify.R
+import cc.tomko.outify.core.SpClient
 import cc.tomko.outify.core.model.OutifyUri
 import cc.tomko.outify.core.model.Track
 import cc.tomko.outify.core.model.toOutifyUri
@@ -28,6 +32,7 @@ import cc.tomko.outify.ui.GlobalPopupController
 import cc.tomko.outify.ui.PopupSpec
 import cc.tomko.outify.ui.components.bottomsheet.account.AuthResultBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.artist.ArtistInfoBottomSheet
+import cc.tomko.outify.ui.components.bottomsheet.jam.BlendJoinBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.jam.JamManageBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.jam.JoinJamBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.permissions.BatteryOptimizationBottomSheet
@@ -47,7 +52,9 @@ import cc.tomko.outify.ui.viewmodel.bottomsheet.CreatePlaylistViewModel
 import cc.tomko.outify.ui.viewmodel.bottomsheet.JamInfoViewModel
 import cc.tomko.outify.ui.viewmodel.bottomsheet.LyricsViewModel
 import cc.tomko.outify.ui.viewmodel.bottomsheet.PlaybackDevicesViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +74,7 @@ fun GlobalPopupHost(
 ) {
     val popups by GlobalPopupController.popups.collectAsState()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     popups.forEach { popup ->
         when (popup) {
@@ -302,6 +310,34 @@ fun GlobalPopupHost(
                         }
                     },
                     sheetState = joinSheetState,
+                )
+            }
+
+            is PopupSpec.BlendJoin -> {
+                var joining by remember(popup.id) { mutableStateOf(false) }
+                var error by remember(popup.id) { mutableStateOf<String?>(null) }
+                BlendJoinBottomSheet(
+                    joining = joining,
+                    error = error,
+                    onDismiss = { GlobalPopupController.dismiss(popup.id) },
+                    onJoin = {
+                        joining = true
+                        error = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching { SpClient().joinBlend(popup.token) }
+                            }
+                            joining = false
+                            val uri = result.getOrNull()
+                            if (uri.isNullOrBlank()) {
+                                error = result.exceptionOrNull()?.message
+                                    ?: context.getString(R.string.blend_join_failed)
+                            } else {
+                                GlobalPopupController.dismiss(popup.id)
+                                backStack.add(Route.PlaylistScreen(uri))
+                            }
+                        }
+                    },
                 )
             }
 

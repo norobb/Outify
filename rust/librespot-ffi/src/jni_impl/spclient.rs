@@ -1159,3 +1159,92 @@ pub extern "system" fn is_playback_authenticated(_env: JNIEnv, _class: JClass) -
 
     result as jboolean
 }
+
+/// Blend invitation link of this account; throws on failure.
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_createBlendInvite")]
+pub extern "system" fn create_blend_invite(mut env: JNIEnv, _class: JClass) -> jstring {
+    let result = crate::network_rt().block_on(async {
+        let session = crate::session::with_session(Clone::clone)?;
+        crate::blend::invite(&session).await
+    });
+    blend_result(&mut env, result)
+}
+
+/// Joins the Blend behind [token]; returns its playlist URI, throws on failure.
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_joinBlend")]
+pub extern "system" fn join_blend(mut env: JNIEnv, _class: JClass, token: JString) -> jstring {
+    let token: String = match env.get_string(&token) {
+        Ok(value) => value.into(),
+        Err(error) => {
+            let _ = env.throw_new(
+                "java/lang/IllegalArgumentException",
+                format!("Invalid Blend token: {error}"),
+            );
+            return std::ptr::null_mut();
+        }
+    };
+    let result = crate::network_rt().block_on(async {
+        let session = crate::session::with_session(Clone::clone)?;
+        crate::blend::join(&session, &token).await
+    });
+    blend_result(&mut env, result)
+}
+
+/// Blend token of an open.spotify.com or spotify.link address; null when it is not a Blend link.
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_extractBlendToken")]
+pub extern "system" fn extract_blend_token(mut env: JNIEnv, _class: JClass, link: JString) -> jstring {
+    let Ok(link) = env.get_string(&link).map(String::from) else {
+        return std::ptr::null_mut();
+    };
+    let token = crate::network_rt()
+        .block_on(async { SpotifyClient::get().extract_blend_token(link).await });
+    match token.and_then(|t| env.new_string(t).ok()) {
+        Some(value) => value.into_raw(),
+        None => std::ptr::null_mut(),
+    }
+}
+
+fn blend_result(env: &mut JNIEnv, result: Result<String, librespot_core::Error>) -> jstring {
+    match result {
+        Ok(text) => env.new_string(text).map_or(std::ptr::null_mut(), |s| s.into_raw()),
+        Err(error) => {
+            let _ = env.throw_new("java/lang/RuntimeException", error.to_string());
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// Share text of the user's Spotify Wrapped summary; throws on failure.
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_getWrappedSummary")]
+pub extern "system" fn get_wrapped_summary(mut env: JNIEnv, _class: JClass) -> jstring {
+    let result = crate::network_rt().block_on(async {
+        let session = crate::session::with_session(Clone::clone)?;
+        crate::wrapped::summary(&session).await
+    });
+    blend_result(&mut env, result)
+}
+
+/// Video manifest JSON of an episode; null when the episode has no video, throws on failure.
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_getEpisodeVideoManifest")]
+pub extern "system" fn get_episode_video_manifest(
+    mut env: JNIEnv,
+    _class: JClass,
+    episode_uri: JString,
+) -> jstring {
+    let uri: String = match env.get_string(&episode_uri) {
+        Ok(value) => value.into(),
+        Err(error) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", format!("Invalid episode URI: {error}"));
+            return std::ptr::null_mut();
+        }
+    };
+    let result = crate::network_rt().block_on(async {
+        let session = crate::session::with_session(Clone::clone)?;
+        crate::video::manifest(&session, &uri).await
+    });
+    match result {
+        Ok(Some(json)) => blend_result(&mut env, Ok(json)),
+        Ok(None) => std::ptr::null_mut(),
+        Err(error) => blend_result(&mut env, Err(error)),
+    }
+}

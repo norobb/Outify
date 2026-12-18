@@ -100,6 +100,21 @@ class SpClient @Inject constructor() {
     /** Appends a track or episode [uri] to the queue of another Connect device (the Soloist player). */
     external fun addToQueueOnDevice(deviceId: String, uri: String): Boolean
 
+    /** Creates a Blend invitation and returns its share link. Throws on failure. */
+    external fun createBlendInvite(): String?
+
+    /** Joins the Blend behind an invitation token and returns the Blend's playlist URI. Throws on failure. */
+    external fun joinBlend(token: String): String?
+
+    /** Blend token of an open.spotify.com or spotify.link address; null when it is not a Blend link. */
+    external fun extractBlendToken(link: String): String?
+
+    /** Share text of the user's Spotify Wrapped summary. Throws when there is none. */
+    external fun getWrappedSummary(): String?
+
+    /** Video manifest JSON of a podcast episode; null when it has no video. Throws on failure. */
+    external fun getEpisodeVideoManifest(episodeUri: String): String?
+
     /** Whether Spotify refused the audio key of the last track librespot tried to load. */
     external fun audioKeyRefused(): Boolean
 

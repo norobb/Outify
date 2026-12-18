@@ -784,4 +784,21 @@
     <string name="recap_play_count">%1$d plays · %2$d min</string>
     <string name="recap_empty">Nothing here yet. Outify counts every song you listen to for 30 seconds or more.</string>
     <string name="recap_source">Based on what you listened to with Outify on this device. Spotify\'s own Wrapped has no official interface for other apps.</string>
+    <string name="blend_create">Create Blend</string>
+    <string name="blend_share_title">Invite to a Blend</string>
+    <string name="blend_invite_failed">Could not create a Blend invitation</string>
+    <string name="blend_join_title">Join this Blend?</string>
+    <string name="blend_join_message">See how your taste in music matches. Up to 10 people can join a Blend; they see your profile picture and username.</string>
+    <string name="blend_join_button">Join Blend</string>
+    <string name="blend_join_failed">Could not join the Blend</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes_left">%1$d min left</string>
+    <string name="sleep_timer_off">Turn off</string>
+    <string name="wrapped_title">Spotify Wrapped 2026</string>
+    <string name="wrapped_minutes_genre">%1$s minutes · top genre %2$s</string>
+    <string name="wrapped_share">Share</string>
+    <string name="video_watch">Watch video</string>
+    <string name="video_unavailable">This episode has no video</string>
+    <string name="video_show_cover">Show cover</string>
 </resources>

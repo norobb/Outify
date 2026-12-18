@@ -92,6 +92,7 @@ fun SharedTransitionScope.HomeScreen(
     val likedIds by viewModel.likedIds.collectAsState()
     val tracks = metadata.takeIf { it.lease == state.lease }?.tracks.orEmpty()
     val listState = rememberLazyListState()
+    val offline = cc.tomko.outify.ui.components.LocalOfflineState.current.offline
     var showAllQuickPicks by rememberSaveable { mutableStateOf(false) }
     var collapseQuickPicks by remember { mutableStateOf(false) }
 
@@ -153,7 +154,8 @@ fun SharedTransitionScope.HomeScreen(
                             username,
                             avatar,
                             { backStack.add(Route.SettingsScreen) },
-                            { backStack.add(Route.SettingsScreen) })
+                            { backStack.add(Route.SettingsScreen) },
+                            { backStack.add(Route.RecapScreen) })
                     }
                 }
                 item(key = "jam") {
@@ -166,6 +168,28 @@ fun SharedTransitionScope.HomeScreen(
                     )
                 }
                 when {
+                    offline -> item(key = "offline") {
+                        Column(Modifier.animateItem()) {
+                            Text(
+                                stringResource(R.string.offline_you_are_offline),
+                                Modifier.padding(horizontal = 24.dp),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            cc.tomko.outify.ui.components.DownloadedCollectionsSection(
+                                onOpen = { uri ->
+                                    backStack.add(
+                                        when (cc.tomko.outify.offline.OfflineManager.kindOf(uri)) {
+                                            cc.tomko.outify.offline.OfflineManager.KIND_LIKED -> Route.LikedScreen()
+                                            cc.tomko.outify.offline.OfflineManager.KIND_ALBUM -> Route.AlbumScreen(uri)
+                                            else -> Route.PlaylistScreen(uri)
+                                        }
+                                    )
+                                },
+                            )
+                        }
+                    }
+
                     state.lease == null -> item(key = "login") {
                         Box(Modifier.animateItem()) {
                             HomeMessage(
@@ -303,19 +327,6 @@ fun SharedTransitionScope.HomeScreen(
                             )
                         }
 
-                        item(key = "recap") {
-                            androidx.compose.material3.OutlinedCard(
-                                onClick = { backStack.add(Route.RecapScreen) },
-                                modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth()
-                            ) {
-                                androidx.compose.material3.ListItem(
-                                    headlineContent = { Text(stringResource(R.string.recap_title)) },
-                                    supportingContent = { Text(stringResource(R.string.recap_teaser)) },
-                                    leadingContent = { Icon(Icons.Default.Insights, contentDescription = null) }
-                                )
-                            }
-                        }
-
                         if (state.pickedAlbums.isNotEmpty() || state.refreshing) {
                             item(key = "albums_title") {
                                 Box(Modifier.animateItem()) {
@@ -329,7 +340,7 @@ fun SharedTransitionScope.HomeScreen(
                                 }
                             }
                         }
-                        state.sections.forEach { section ->
+                        state.sections.filter { it.items.isNotEmpty() }.forEach { section ->
                             item(key = "title-${section.id}") {
                                 Box(Modifier.animateItem()) { SectionTitle(section.title) }
                             }
@@ -377,7 +388,8 @@ private fun HomeHeader(
     username: String?,
     avatar: String?,
     onAccount: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    onRecap: () -> Unit,
 ) {
     val screenshot = LocalUiSettings.current.screenshotMode
     val name = if (screenshot) stringResource(R.string.screenshot_mode_username) else username
@@ -410,6 +422,9 @@ private fun HomeHeader(
                 contentDescription = stringResource(R.string.common_account)
             )
             else Icon(Icons.Default.NoAccounts, stringResource(R.string.common_account))
+        }
+        IconButton(onClick = onRecap) {
+            Icon(Icons.Default.Insights, stringResource(R.string.recap_title))
         }
         IconButton(onClick = onSettings) {
             Icon(

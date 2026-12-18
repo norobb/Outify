@@ -23,7 +23,7 @@ class SoloistPlayTest {
     @Test fun startTakingLongerThan15sIsNotReady() = runTest {
         val result = playOnSoloist(MutableStateFlow(starting), { null }, { true })
         assertEquals(SoloistPlayResult.NotReady, result)
-        assertEquals(15_000L, testScheduler.currentTime)
+        assertEquals(60_000L, testScheduler.currentTime)
     }
 
     @Test fun startFinishingJustInTimePlays() = runTest {
@@ -40,7 +40,7 @@ class SoloistPlayTest {
         var calls = 0
         val result = playOnSoloist(MutableStateFlow(ready), { null }, { calls++; error("Soloist died") })
         assertEquals(SoloistPlayResult.Failed("Soloist died"), result)
-        assertEquals(6, calls)
+        assertEquals(8, calls)
     }
 
     @Test fun disabledWhilePendingLoad() = runTest {

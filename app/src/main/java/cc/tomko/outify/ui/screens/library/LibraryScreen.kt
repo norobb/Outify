@@ -1,5 +1,12 @@
 package cc.tomko.outify.ui.screens.library
 
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.ui.platform.LocalContext
+import cc.tomko.outify.core.SpClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
@@ -566,6 +573,44 @@ fun SharedTransitionScope.LibraryScreen(
                 }
 
                 if (selectedTab == LibraryTab.Playlists) {
+                    val blendContext = LocalContext.current
+                    AnimatedVisibility(visible = fabExpanded) {
+                        FloatingActionButton(
+                            onClick = {
+                                fabExpanded = false
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { SpClient().createBlendInvite() }
+                                    }
+                                    val link = result.getOrNull()
+                                    if (link.isNullOrBlank()) {
+                                        Toast.makeText(
+                                            blendContext,
+                                            result.exceptionOrNull()?.message
+                                                ?: blendContext.getString(R.string.blend_invite_failed),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    } else {
+                                        val send = Intent(Intent.ACTION_SEND)
+                                            .setType("text/plain")
+                                            .putExtra(Intent.EXTRA_TEXT, link)
+                                        blendContext.startActivity(
+                                            Intent.createChooser(send, blendContext.getString(R.string.blend_share_title))
+                                        )
+                                    }
+                                }
+                            },
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Group,
+                                contentDescription = stringResource(R.string.blend_create)
+                            )
+                        }
+                    }
+
                     AnimatedVisibility(visible = fabExpanded) {
                         FloatingActionButton(
                             onClick = {

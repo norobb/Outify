@@ -39,6 +39,8 @@ import javax.inject.Inject
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     val spirc: SpircWrapper,
+    private val sleepTimer: cc.tomko.outify.playback.SleepTimer,
+    val video: cc.tomko.outify.playback.video.VideoPlayerHolder,
     val imageLoader: ImageLoader,
     private val playerRepository: PlayerRepository,
     private val playbackStateHolder: PlaybackStateHolder,
@@ -209,6 +211,13 @@ class PlayerViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = false
         )
+
+    val sleepTimerEndsAtMs: StateFlow<Long?> = sleepTimer.endsAtMs
+
+    /** Starts the sleep timer for [minutes], or cancels it when null. */
+    fun setSleepTimer(minutes: Int?) {
+        if (minutes == null) sleepTimer.cancel() else sleepTimer.start(minutes)
+    }
 
     fun setPlaybackSpeed(speed: Float) {
         playbackStateHolder.setPlaybackSpeed(speed)

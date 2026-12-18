@@ -21,6 +21,7 @@ librespot-oauth = { path = "../deps/librespot/oauth", default-features = false, 
 librespot-playback = { path = "../deps/librespot/playback", default-features = false, features = ["android-backend"] }
 librespot-connect = { path = "../deps/librespot/connect", default-features = false, features = ["rustls-tls-webpki-roots"]}
 serde_json = "1.0.149"
+flate2 = "1.1"
 serde = "1.0.228"
 bytes = "1.11.0"
 http = "1"

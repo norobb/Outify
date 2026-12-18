@@ -35,7 +35,29 @@ fun RecapScreen(
     onOpenArtist: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    val wrapped by viewModel.wrapped.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
     SettingsScaffold(title = stringResource(R.string.recap_title), onNavigateBack = onNavigateBack) {
+        wrapped?.let { w ->
+            item(key = "wrapped") {
+                Card(Modifier.padding(16.dp).fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.wrapped_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.wrapped_minutes_genre, w.minutes, w.genre))
+                        Text(stringResource(R.string.recap_top_artists), fontWeight = FontWeight.Bold)
+                        w.artists.forEachIndexed { i, a -> Text("${i + 1}. $a") }
+                        Text(stringResource(R.string.recap_top_tracks), fontWeight = FontWeight.Bold)
+                        w.songs.forEachIndexed { i, s -> Text("${i + 1}. $s") }
+                        androidx.compose.material3.TextButton(onClick = {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, w.shareText)
+                            context.startActivity(android.content.Intent.createChooser(send, null))
+                        }) { Text(stringResource(R.string.wrapped_share)) }
+                    }
+                }
+            }
+        }
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(

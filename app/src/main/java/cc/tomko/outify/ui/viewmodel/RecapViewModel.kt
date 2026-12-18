@@ -34,12 +34,21 @@ data class RecapState(
 class RecapViewModel @Inject constructor(
     private val taste: TasteProfile,
     private val spirc: SpircWrapper,
+    private val spClient: cc.tomko.outify.core.SpClient,
 ) : ViewModel() {
     private val _state = MutableStateFlow(RecapState())
     val state = _state.asStateFlow()
 
+    /** Spotify's own Wrapped summary; stays null when unavailable (offline, no Wrapped yet). */
+    private val _wrapped = MutableStateFlow<cc.tomko.outify.data.repository.WrappedSummary?>(null)
+    val wrapped = _wrapped.asStateFlow()
+
     init {
         select(RecapPeriod.YEAR)
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { spClient.getWrappedSummary() }.getOrNull()
+                ?.let { _wrapped.value = cc.tomko.outify.data.repository.WrappedSummary.parse(it) }
+        }
     }
 
     fun select(period: RecapPeriod) = viewModelScope.launch {

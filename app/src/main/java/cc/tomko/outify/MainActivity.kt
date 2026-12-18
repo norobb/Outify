@@ -75,6 +75,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import cc.tomko.outify.MainActivity.MainActivity.LocalSharedTransitionScope
 import cc.tomko.outify.core.AuthManager
+import cc.tomko.outify.core.SpClient
 import cc.tomko.outify.core.jam.JamNative
 import cc.tomko.outify.core.model.Episode
 import cc.tomko.outify.core.spirc.VolumeController
@@ -702,7 +703,10 @@ class MainActivity : ComponentActivity() {
             val token = withContext(Dispatchers.IO) { JamNative.extractToken(uri.toString()) }
             if (!token.isNullOrBlank()) {
                 GlobalPopupController.show(PopupSpec.JamJoin(token))
+                return null
             }
+            val blendToken = withContext(Dispatchers.IO) { SpClient().extractBlendToken(uri.toString()) }
+            if (!blendToken.isNullOrBlank()) GlobalPopupController.show(PopupSpec.BlendJoin(blendToken))
             return null
         }
 
@@ -741,6 +745,12 @@ class MainActivity : ComponentActivity() {
         // https://open.spotify.com/x/y
         if (uri.scheme == "https" && uri.host == "open.spotify.com") {
             val segments = uri.pathSegments
+            // open.spotify.com/blend/taste-match/<token>
+            if (segments.firstOrNull() == "blend" && segments.size >= 2) {
+                segments.last().takeIf { it.all(Char::isLetterOrDigit) }
+                    ?.let { GlobalPopupController.show(PopupSpec.BlendJoin(it)) }
+                return null
+            }
             if (segments.size >= 2) {
                 val type = segments[0]
                 val id = segments[1]
