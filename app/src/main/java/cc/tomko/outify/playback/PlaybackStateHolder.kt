@@ -206,8 +206,15 @@ class PlaybackStateHolder @Inject constructor() {
         _position.value = Duration.ZERO
     }
 
+    // Spotify's "playing" can be stale when offline playback starts (the pause is
+    // still under way); only a switch to playing counts as Spotify taking over.
+    @Volatile
+    private var connectWasPlaying = false
+
     fun applyConnectPlayback(snapshot: ConnectPlayback) {
-        if (offlineActive && !displacedBy(snapshot.playing)) return
+        val started = snapshot.playing && !connectWasPlaying
+        connectWasPlaying = snapshot.playing
+        if (offlineActive && !displacedBy(started)) return
         val previousUri = _state.value.currentAudio?.uri
         if (snapshot.uri.isNotBlank() && previousUri != snapshot.uri) restorePlayer()
 

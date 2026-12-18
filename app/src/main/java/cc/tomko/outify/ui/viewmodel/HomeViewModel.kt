@@ -98,6 +98,18 @@ class HomeViewModel @Inject constructor(
 
     init {
         refreshPlaybackLoginState()
+        // Dealer pushes can be missed (reconnects, doze); re-read membership regularly.
+        viewModelScope.launch {
+            while (true) {
+                try {
+                    jamClient.current()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
         // Discovery needs a logged-in session for its Spotify calls.
         viewModelScope.launch {
             sessions.current.collect { if (it != null) loadDiscovery(force = false) }

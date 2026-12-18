@@ -454,6 +454,11 @@ fn is_background_session(owner: bool, members: usize, in_person: bool, discovera
 }
 
 fn background_session_of(session: &serde_json::Value, jam: &Jam) -> bool {
+    // A Jam someone else created, with its host and us in it, is always real,
+    // whatever its activation flag says.
+    if !jam.owner && jam.members.len() >= 2 {
+        return false;
+    }
     // Current Spotify responses explicitly mark activated Jams.
     if let Some(active) = session.get("active").and_then(serde_json::Value::as_bool) {
         return !active;

@@ -320,7 +320,7 @@ class Player @Inject constructor(
             .setPlaylist(emptyList())
             .build()
 
-        val subtitle = audio.artists?.joinToString { it.name }
+        val subtitle = audio.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() }
             ?: audio.showName
             ?: application.getString(R.string.player_unknown_source)
 
@@ -328,6 +328,9 @@ class Player @Inject constructor(
             .setTitle(audio.name)
             .setDisplayTitle(audio.name)
             .setArtist(subtitle)
+            // Android Auto and the lock screen read the subtitle, not the artist field.
+            .setSubtitle(subtitle)
+            .setAlbumArtist(subtitle)
             .setMediaType(if (audio.isEpisode()) MediaMetadata.MEDIA_TYPE_PODCAST else MediaMetadata.MEDIA_TYPE_MUSIC)
             .apply {
                 currentArtworkUri?.let { setArtworkUri(it.toUri()) }
