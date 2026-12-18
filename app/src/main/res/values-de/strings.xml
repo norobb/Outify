@@ -205,4 +205,5 @@
     <string name="video_watch">Video ansehen</string>
     <string name="video_unavailable">Diese Folge hat kein Video</string>
     <string name="video_show_cover">Cover anzeigen</string>
+    <string name="update_downloading">Lade Update %1$s…</string>
 </resources>

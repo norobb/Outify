@@ -801,4 +801,5 @@
     <string name="video_watch">Watch video</string>
     <string name="video_unavailable">This episode has no video</string>
     <string name="video_show_cover">Show cover</string>
+    <string name="update_downloading">Downloading update %1$s…</string>
 </resources>

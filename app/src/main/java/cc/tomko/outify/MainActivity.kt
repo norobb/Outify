@@ -119,6 +119,7 @@ import cc.tomko.outify.ui.viewmodel.player.QueueViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -131,6 +132,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var volumeController: VolumeController
+
+    @Inject
+    lateinit var updater: cc.tomko.outify.update.Updater
 
     private val deepLinkFlow = MutableSharedFlow<Uri>(extraBufferCapacity = 1)
 
@@ -170,6 +174,7 @@ class MainActivity : ComponentActivity() {
         }
 
         volumeController.start()
+        lifecycleScope.launch { updater.checkAndInstall() }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
