@@ -90,6 +90,7 @@ fun SharedTransitionScope.HomeScreen(
     val jam by viewModel.jam.collectAsState()
     val metadata by viewModel.trackMetadata.collectAsState()
     val likedIds by viewModel.likedIds.collectAsState()
+    val audioDramas by viewModel.audioDramas.collectAsState()
     val tracks = metadata.takeIf { it.lease == state.lease }?.tracks.orEmpty()
     val listState = rememberLazyListState()
     val offline = cc.tomko.outify.ui.components.LocalOfflineState.current.offline
@@ -166,6 +167,21 @@ fun SharedTransitionScope.HomeScreen(
                             .padding(horizontal = 24.dp)
                             .animateItem()
                     )
+                }
+                if (audioDramas.isNotEmpty()) item(key = "audio_dramas") {
+                    Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionTitle(stringResource(R.string.audio_drama_continue_title))
+                        audioDramas.forEach { saved ->
+                            key(saved.albumUri) {
+                                cc.tomko.outify.ui.components.AudioDramaResumeCard(
+                                    progress = saved,
+                                    onResume = { viewModel.resumeAudioDrama(saved) },
+                                    onOpen = { backStack.add(Route.AlbumScreen(saved.albumUri)) },
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                )
+                            }
+                        }
+                    }
                 }
                 when {
                     offline -> item(key = "offline") {

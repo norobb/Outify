@@ -805,4 +805,11 @@
     <string name="video_unavailable">This episode has no video</string>
     <string name="video_show_cover">Show cover</string>
     <string name="update_downloading">Downloading update %1$s…</string>
+    <string name="audio_drama_continue_title">Continue audio dramas</string>
+    <string name="audio_drama_resume">Resume</string>
+    <string name="audio_drama_chapter_of">Chapter %1$d of %2$d</string>
+    <string name="audio_drama_min_left">%1$d min left</string>
+    <string name="audio_drama_chapters">Chapters</string>
+    <string name="audio_drama_mark">Treat as audio drama</string>
+    <string name="audio_drama_unmark">Treat as music</string>
 </resources>

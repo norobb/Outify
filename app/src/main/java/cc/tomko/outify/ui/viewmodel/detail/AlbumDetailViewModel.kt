@@ -42,6 +42,7 @@ class AlbumDetailViewModel @Inject constructor(
     val spClient: SpClient,
     val json: Json,
     val likedDao: LikedDao,
+    private val audioDramas: cc.tomko.outify.data.repository.AudioDramaRepository,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -83,6 +84,40 @@ class AlbumDetailViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = false
         )
+
+    private val albumArtistUri: String?
+        get() = _uiState.value.let { it.album?.artists?.firstOrNull()?.uri ?: it.tracks.firstOrNull()?.artists?.firstOrNull()?.uri }
+
+    /** Shown like a podcast (resume, chapters) instead of a music album. */
+    val isAudioDrama: StateFlow<Boolean> =
+        kotlinx.coroutines.flow.combine(_uiState, audioDramas.overrides) { state, _ ->
+            val album = state.album ?: return@combine false
+            audioDramas.isDrama(album.name, albumArtistUri, state.tracks.map { it.name })
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val audioDramaProgress: StateFlow<cc.tomko.outify.data.repository.AudioDramaProgress?> =
+        kotlinx.coroutines.flow.combine(_uiState, audioDramas.progress) { state, list ->
+            list.firstOrNull { it.albumUri == state.album?.uri }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setAudioDrama(drama: Boolean) {
+        albumArtistUri?.let { audioDramas.setDrama(it, drama) }
+    }
+
+    /** Continues where the user stopped, or starts at chapter one; never shuffled. */
+    fun resumeAudioDrama() {
+        val state = _uiState.value
+        val album = state.album ?: return
+        val saved = audioDramaProgress.value?.takeIf { !it.finished }
+        val first = state.tracks.firstOrNull() ?: return
+        viewModelScope.launch {
+            audioDramas.resume(
+                saved ?: cc.tomko.outify.data.repository.AudioDramaProgress(
+                    albumUri = album.uri, albumName = album.name, trackUri = first.uri, trackName = first.name,
+                )
+            )
+        }
+    }
 
     private val _isSaved = MutableStateFlow(false)
     val isSaved: StateFlow<Boolean> = _isSaved

@@ -209,4 +209,11 @@
     <string name="video_unavailable">Diese Folge hat kein Video</string>
     <string name="video_show_cover">Cover anzeigen</string>
     <string name="update_downloading">Lade Update %1$s…</string>
+    <string name="audio_drama_continue_title">Hörspiele fortsetzen</string>
+    <string name="audio_drama_resume">Fortsetzen</string>
+    <string name="audio_drama_chapter_of">Kapitel %1$d von %2$d</string>
+    <string name="audio_drama_min_left">noch %1$d Min.</string>
+    <string name="audio_drama_chapters">Kapitel</string>
+    <string name="audio_drama_mark">Als Hörspiel behandeln</string>
+    <string name="audio_drama_unmark">Als Musik behandeln</string>
 </resources>

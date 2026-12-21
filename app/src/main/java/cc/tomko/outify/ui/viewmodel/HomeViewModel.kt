@@ -61,6 +61,7 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: cc.tomko.outify.data.repository.SettingsRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val discoveryRepository: cc.tomko.outify.data.repository.DiscoveryRepository,
+    private val audioDramaRepository: cc.tomko.outify.data.repository.AudioDramaRepository,
 ) : ViewModel() {
     private val coordinator =
         HomeFeedCoordinator(client, sessions, viewModelScope, library::observe)
@@ -95,6 +96,18 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val isPlaying = playback.state.map { it.isPlaying }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    /** Audio dramas started but not finished, newest first; also works offline. */
+    val audioDramas = kotlinx.coroutines.flow.combine(
+        audioDramaRepository.progress, audioDramaRepository.overrides
+    ) { list, overrides ->
+        // Only dramas are recorded; hide the ones whose artist the user since marked as music.
+        list.filter { !it.finished && it.artistUri?.let(overrides::get) != false }.take(3)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun resumeAudioDrama(progress: cc.tomko.outify.data.repository.AudioDramaProgress) {
+        viewModelScope.launch { audioDramaRepository.resume(progress) }
+    }
 
     init {
         refreshPlaybackLoginState()

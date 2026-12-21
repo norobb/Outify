@@ -69,6 +69,9 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
     lateinit var settingsRepository: SettingsRepository
 
     @Inject
+    lateinit var audioDramas: cc.tomko.outify.data.repository.AudioDramaRepository
+
+    @Inject
     lateinit var userProfileCache: UserProfileCache
 
     @Inject
@@ -125,5 +128,6 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
             userProfileCache.start(appScope)
         }
         tasteProfile.startRecording(appScope)
+        audioDramas.startTracking(appScope)
     }
 }

@@ -16,16 +16,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeExtendedFloatingActionButton
@@ -45,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -106,6 +110,9 @@ fun SharedTransitionScope.AlbumDetailScreen(
 
             val likedTracksId by viewModel.likedTrackIds.collectAsState()
             val isSaved by viewModel.isSaved.collectAsState()
+            val isAudioDrama by viewModel.isAudioDrama.collectAsState()
+            val dramaProgress by viewModel.audioDramaProgress.collectAsState()
+            val heardBefore = dramaProgress?.takeIf { isAudioDrama }?.trackIndex ?: -1
 
             val lazyList = rememberLazyListState()
 
@@ -173,22 +180,35 @@ fun SharedTransitionScope.AlbumDetailScreen(
                     modifier = Modifier
                         .fillMaxSize()
                 ) {
+                    dramaProgress?.takeIf { isAudioDrama && !it.finished }?.let { saved ->
+                        item(key = "audio_drama_resume") {
+                            cc.tomko.outify.ui.components.AudioDramaResumeCard(
+                                progress = saved,
+                                onResume = { viewModel.resumeAudioDrama() },
+                                showAlbum = false,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
+                    }
+
                     item {
                         Text(
-                            text = stringResource(R.string.search_section_tracks),
+                            text = stringResource(if (isAudioDrama) R.string.audio_drama_chapters else R.string.search_section_tracks),
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
                         )
                     }
 
-                    items(tracks, key = { track -> "album_song_${track.uri}" }) { track ->
+                    itemsIndexed(tracks, key = { _, track -> "album_song_${track.uri}" }) { index, track ->
                         val isHighlighted = track.uri == highlightedUri
                         SwipeableTrackRowConfigured(
                             track = track,
-                            modifier = if (isHighlighted)
-                                Modifier.background(
-                                    MaterialTheme.colorScheme.primaryContainer
-                                ) else Modifier,
+                            modifier = when {
+                                isHighlighted -> Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                                // Chapters before the saved one are heard, dimmed like played episodes.
+                                index < heardBefore -> Modifier.alpha(0.55f)
+                                else -> Modifier
+                            },
                             currentAudio = currentTrack,
                             isPlaybackPlaying = isPlaybackPlaying,
                             onRowClick = remember(track.uri) {
@@ -240,7 +260,12 @@ fun SharedTransitionScope.AlbumDetailScreen(
                         )
                     },
                     fabContent = {
-                        LargeExtendedFloatingActionButton(
+                        if (isAudioDrama) LargeExtendedFloatingActionButton(
+                            onClick = { viewModel.resumeAudioDrama() },
+                            shape = MaterialShapes.Cookie9Sided.toShape()
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, stringResource(R.string.audio_drama_resume))
+                        } else LargeExtendedFloatingActionButton(
                             onClick = {
                                 spirc.shuffleLoad(album.uri)
                             },
@@ -253,6 +278,17 @@ fun SharedTransitionScope.AlbumDetailScreen(
                         androidx.compose.foundation.layout.Row(
                             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
                         ) {
+                            FilledIconToggleButton(
+                                checked = isAudioDrama,
+                                onCheckedChange = { viewModel.setAudioDrama(it) },
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Headphones,
+                                    contentDescription = stringResource(
+                                        if (isAudioDrama) R.string.audio_drama_unmark else R.string.audio_drama_mark
+                                    )
+                                )
+                            }
                             cc.tomko.outify.ui.components.DownloadCollectionButton(
                                 uri = album.uri,
                                 name = album.name,

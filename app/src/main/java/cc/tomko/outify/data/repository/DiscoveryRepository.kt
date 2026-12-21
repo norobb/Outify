@@ -75,7 +75,7 @@ class DiscoveryRepository @Inject constructor(
 
         val resolved = tracks.getTrackMetadata(candidates.take(80))
         taste.adjacentArtists = resolved.flatMap { t -> t.artists.map { it.id } }.toSet()
-        val picked = spreadArtists(resolved, perArtist = 2).take(20)
+        val picked = spreadArtists(resolved, perArtist = 2).take(SHELF_SIZE)
         if (picked.isEmpty()) null
         else HomeSection(SECTION_ID, title, picked.map { it.toHomeItem() })
     }
@@ -97,6 +97,7 @@ class DiscoveryRepository @Inject constructor(
 
     companion object {
         const val SECTION_ID = "outify-discovery"
+        private const val SHELF_SIZE = 5
         private const val TAG = "Discovery"
         private val TTL = TimeUnit.HOURS.toMillis(6)
 
