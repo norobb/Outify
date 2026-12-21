@@ -60,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -142,6 +143,17 @@ fun SharedTransitionScope.SearchScreen(
     val showScrollToTop = isScrolled
 
     var query by rememberSaveable { mutableStateOf("") }
+    var focusRequests by remember { mutableIntStateOf(0) }
+    if (showSearchUi) LaunchedEffect(Unit) {
+        // Tapping the Search tab again starts a new search.
+        cc.tomko.outify.ui.components.navigation.TabReselect.events.collect { route ->
+            if (route != Route.SearchScreen) return@collect
+            query = ""
+            viewModel.onQueryChange("")
+            listState.scrollToItem(0)
+            focusRequests++
+        }
+    }
     var showAdvancedSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -281,7 +293,8 @@ fun SharedTransitionScope.SearchScreen(
                                 viewModel.onQueryChange(newQuery)
                             },
                             isLoading = isLoading,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            focusRequests = focusRequests,
                         )
                         IconButton(onClick = { showAdvancedSheet = true }) {
                             Icon(
@@ -923,13 +936,14 @@ fun MaterialSearchBar(
     modifier: Modifier = Modifier,
     autoFocus: Boolean = true,
     placeholderText: String = stringResource(R.string.search_spotify),
+    focusRequests: Int = 0,
 ) {
     val expanded = false
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(autoFocus) {
+    LaunchedEffect(autoFocus, focusRequests) {
         if (autoFocus) {
             focusRequester.requestFocus()
             keyboardController?.show()

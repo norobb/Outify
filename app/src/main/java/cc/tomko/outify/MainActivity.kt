@@ -252,6 +252,10 @@ class MainActivity : ComponentActivity() {
         )
 
         val currentRoute = backStack.currentOr(startRoute)
+        val onNavItemSelected: (NavDestination) -> Unit = { item ->
+            if (backStack.last() != item.route) backStack.add(item.route)
+            else cc.tomko.outify.ui.components.navigation.TabReselect.events.tryEmit(item.route)
+        }
 
         SideEffect {
             assistContentRoute = currentRoute as? Route
@@ -528,11 +532,7 @@ class MainActivity : ComponentActivity() {
                                                         FloatingOutifyBottomNav(
                                                             items = allRoutes,
                                                             selectedId = selectedId,
-                                                            onItemSelected = { item ->
-                                                                if (backStack.last() != item.route) backStack.add(
-                                                                    item.route
-                                                                )
-                                                            },
+                                                            onItemSelected = onNavItemSelected,
                                                             showSelectedLabel = interfaceSettings.navbarShowLabel,
                                                             modifier = Modifier.align(Alignment.BottomCenter)
                                                         )
@@ -540,11 +540,7 @@ class MainActivity : ComponentActivity() {
                                                         OutifyBottomNav(
                                                             items = allRoutes,
                                                             selectedId = selectedId,
-                                                            onItemSelected = { item ->
-                                                                if (backStack.last() != item.route) backStack.add(
-                                                                    item.route
-                                                                )
-                                                            },
+                                                            onItemSelected = onNavItemSelected,
                                                             modifier = Modifier.align(Alignment.BottomCenter)
                                                         )
                                                     }
@@ -627,22 +623,14 @@ class MainActivity : ComponentActivity() {
                                                     FloatingOutifyBottomNav(
                                                         items = allRoutes,
                                                         selectedId = selectedId,
-                                                        onItemSelected = { item ->
-                                                            if (backStack.last() != item.route) backStack.add(
-                                                                item.route
-                                                            )
-                                                        },
+                                                        onItemSelected = onNavItemSelected,
                                                         showSelectedLabel = interfaceSettings.navbarShowLabel,
                                                     )
                                                 } else {
                                                     OutifyBottomNav(
                                                         items = allRoutes,
                                                         selectedId = selectedId,
-                                                        onItemSelected = { item ->
-                                                            if (backStack.last() != item.route) backStack.add(
-                                                                item.route
-                                                            )
-                                                        }
+                                                        onItemSelected = onNavItemSelected
                                                     )
                                                 }
                                             }

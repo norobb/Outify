@@ -1,7 +1,13 @@
 package cc.tomko.outify.ui.components.navigation
 
 import androidx.navigation3.runtime.NavKey
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.Serializable
+
+/** A tap on the bottom bar tab that is already shown (e.g. Search clears its query). */
+object TabReselect {
+    val events = MutableSharedFlow<NavKey>(extraBufferCapacity = 1)
+}
 
 @Serializable
 sealed interface Route : NavKey {
