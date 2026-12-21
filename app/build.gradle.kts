@@ -26,7 +26,7 @@ ksp {
 
 val majorVersion = 2
 val minorVersion = 4
-val patchVersion = 2
+val patchVersion = 3
 
 extensions.configure<ApplicationExtension>("android") {
     compileSdk = 37
@@ -243,4 +243,24 @@ dependencies {
     androidTestImplementation(libs.ui.test.junit4)
     debugImplementation(libs.ui.tooling)
     debugImplementation(libs.ui.test.manifest)
+}
+
+// jniLibs/*.so is not in Git and comes from ./buildLibrespot.sh; a stale one silently lacks new FFI fields
+// (2.4.1 shipped without the Connect queue that way). Release builds stop, debug builds warn.
+tasks.configureEach {
+    if (name != "preReleaseBuild" && name != "preDebugBuild") return@configureEach
+    val release = name == "preReleaseBuild"
+    val sources = listOf("rust/librespot-ffi/src", "rust/librespot-ffi/Cargo.toml", "rust/Cargo.lock", "rust/deps/librespot")
+        .map { rootProject.file(it) }
+    val library = file("src/main/jniLibs/arm64-v8a/liblibrespot_ffi.so")
+    val root = rootDir
+    doFirst {
+        if (System.getenv("CI") != null) return@doFirst // CI builds the library in its own job
+        val newest = sources.asSequence()
+            .flatMap { root -> root.walkTopDown().onEnter { it.name != "target" && it.name != ".git" }.filter { it.isFile } }
+            .maxByOrNull { it.lastModified() } ?: return@doFirst
+        if (library.exists() && library.lastModified() >= newest.lastModified()) return@doFirst
+        val message = "Native library is older than ${newest.relativeTo(root)}: run ./buildLibrespot.sh"
+        if (release) throw GradleException(message) else logger.warn("w: $message")
+    }
 }

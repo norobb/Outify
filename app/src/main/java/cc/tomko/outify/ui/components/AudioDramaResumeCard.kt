@@ -15,12 +15,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cc.tomko.outify.R
+import cc.tomko.outify.data.repository.AudioDramaDetector
 import cc.tomko.outify.data.repository.AudioDramaProgress
 
 /**
@@ -36,6 +38,9 @@ fun AudioDramaResumeCard(
     onOpen: (() -> Unit)? = null,
 ) {
     val resume = stringResource(R.string.audio_drama_resume)
+    val chapter = remember(progress.trackName, progress.albumName) {
+        AudioDramaDetector.shortTitle(progress.trackName, progress.albumName)
+    }
     Surface(
         onClick = onOpen ?: onResume,
         shape = RoundedCornerShape(16.dp),
@@ -65,7 +70,7 @@ fun AudioDramaResumeCard(
                     color = MaterialTheme.colorScheme.tertiary,
                 )
                 Text(
-                    progress.trackName,
+                    chapter,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = if (showAlbum) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleSmall,
@@ -94,9 +99,12 @@ fun AudioDramaResumeCard(
 
 @Composable
 private fun audioDramaMeta(progress: AudioDramaProgress): String {
+    if (progress.isNext) return stringResource(R.string.audio_drama_next)
     val minutesLeft = ((progress.durationMs - progress.positionMs).coerceAtLeast(0) + 59_999) / 60_000
     val left = stringResource(R.string.audio_drama_min_left, minutesLeft.toInt())
-    return if (progress.trackIndex >= 0 && progress.trackCount > 0)
+    // "Kapitel 03" already says where; "Chapter 5 of 27" would count intro tracks and contradict it.
+    val numbered = AudioDramaDetector.trackNameMatches(progress.trackName)
+    return if (!numbered && progress.trackIndex >= 0 && progress.trackCount > 0)
         stringResource(R.string.audio_drama_chapter_of, progress.trackIndex + 1, progress.trackCount) + " · " + left
     else left
 }

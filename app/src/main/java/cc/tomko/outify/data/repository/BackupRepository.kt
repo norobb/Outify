@@ -86,6 +86,8 @@ data class BackupPreferences(
     val lastTrackUri: String? = null,
     val lastContextUri: String? = null,
     val lastPositionMs: String? = null,
+    val audioDramaProgressJson: String? = null,
+    val audioDramaOverridesJson: String? = null,
 )
 
 @Singleton
@@ -146,6 +148,8 @@ class BackupRepository @Inject constructor(
                 lastTrackUri = prefs[SettingsRepository.Keys.Playback.LAST_TRACK_URI],
                 lastContextUri = prefs[SettingsRepository.Keys.Playback.LAST_CONTEXT_URI],
                 lastPositionMs = prefs[SettingsRepository.Keys.Playback.LAST_POSITION_MS],
+                audioDramaProgressJson = prefs[SettingsRepository.Keys.AudioDrama.PROGRESS],
+                audioDramaOverridesJson = prefs[SettingsRepository.Keys.AudioDrama.OVERRIDES],
             )
         )
 
@@ -260,6 +264,8 @@ class BackupRepository @Inject constructor(
             prefs.lastPositionMs?.let {
                 data[SettingsRepository.Keys.Playback.LAST_POSITION_MS] = it
             }
+            prefs.audioDramaProgressJson?.let { data[SettingsRepository.Keys.AudioDrama.PROGRESS] = it }
+            prefs.audioDramaOverridesJson?.let { data[SettingsRepository.Keys.AudioDrama.OVERRIDES] = it }
         }
     }
 }

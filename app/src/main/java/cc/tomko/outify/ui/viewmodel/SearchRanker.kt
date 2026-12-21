@@ -36,7 +36,13 @@ object SearchRanker {
 
     private val nonWord = Regex("[^\\p{L}\\p{N} ]")
     private val marks = Regex("\\p{M}+")
+    // German spellings typed without the keys (weisse, fuenf) and the symbols "Die drei ???" is named with.
+    private val spellings = listOf(
+        "ä" to "ae", "ö" to "oe", "ü" to "ue", "ß" to "ss", "???" to " fragezeichen ", "!!!" to " ausrufezeichen ",
+    )
+
     fun normalize(s: String): String =
-        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(marks, "")
+        Normalizer.normalize(spellings.fold(s.lowercase()) { t, (a, b) -> t.replace(a, b) }, Normalizer.Form.NFD)
+            .replace(marks, "")
             .replace(nonWord, " ").replace(Regex("\\s+"), " ").trim()
 }

@@ -135,10 +135,18 @@ fun SharedTransitionScope.GestureSettingsScreen(
                         )
                     }
                     entry {
+                        var confirmReset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
                         PreferenceEntry(
                             title = { Text(stringResource(R.string.common_reset_to_defaults)) },
                             icon = { Icon(Icons.Default.RestartAlt, contentDescription = null) },
-                            onClick = { viewModel.resetToDefaults() }
+                            onClick = { confirmReset = true }
+                        )
+                        if (confirmReset) cc.tomko.outify.ui.components.ConfirmDialog(
+                            title = stringResource(R.string.reset_gestures_title),
+                            text = stringResource(R.string.reset_gestures_text),
+                            confirm = stringResource(R.string.common_reset_to_defaults),
+                            onConfirm = { viewModel.resetToDefaults() },
+                            onDismiss = { confirmReset = false },
                         )
                     }
                 }

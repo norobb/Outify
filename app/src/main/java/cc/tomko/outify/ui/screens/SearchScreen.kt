@@ -341,9 +341,17 @@ fun SharedTransitionScope.SearchScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
-                            TextButton(onClick = { viewModel.clearHistory() }) {
+                            var confirmClear by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                            TextButton(onClick = { confirmClear = true }) {
                                 Text(stringResource(R.string.clear_all))
                             }
+                            if (confirmClear) cc.tomko.outify.ui.components.ConfirmDialog(
+                                title = stringResource(R.string.clear_history_title),
+                                text = stringResource(R.string.clear_history_text),
+                                confirm = stringResource(R.string.clear_all),
+                                onConfirm = { viewModel.clearHistory() },
+                                onDismiss = { confirmClear = false },
+                            )
                         }
                     }
 
@@ -660,7 +668,9 @@ fun SharedTransitionScope.SearchScreen(
                                     onRowClick = remember(track.uri) {
                                         {
                                             viewModel.addToHistory(item)
-                                            spirc.load(track.toSpotifyUri()) // TODO: make context be the search screen
+                                            // Play inside the track's album, so the next songs follow instead of only autoplay.
+                                            track.album?.let { spirc.load(it.toOutifyUri(), track.toSpotifyUri()) }
+                                                ?: spirc.load(track.toSpotifyUri())
                                             // Optimistic UI
                                             viewModel.setAudio(track.toPlayableAudio())
                                         }

@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -164,11 +165,19 @@ fun MiscSettingsScreen(
         item {
             SettingsSection {
                 entry {
+                    var confirmReset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
                     PreferenceEntry(
                         title = { Text(stringResource(R.string.common_reset_to_defaults)) },
                         description = stringResource(R.string.settings_reset_prefs_desc),
                         icon = { Icon(Icons.Default.RestartAlt, contentDescription = null) },
-                        onClick = { viewModel.resetPreferences() }
+                        onClick = { confirmReset = true }
+                    )
+                    if (confirmReset) cc.tomko.outify.ui.components.ConfirmDialog(
+                        title = stringResource(R.string.reset_settings_title),
+                        text = stringResource(R.string.reset_settings_text),
+                        confirm = stringResource(R.string.common_reset_to_defaults),
+                        onConfirm = { viewModel.resetPreferences() },
+                        onDismiss = { confirmReset = false },
                     )
                 }
                 entry {

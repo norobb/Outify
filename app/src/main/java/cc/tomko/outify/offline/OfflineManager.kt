@@ -83,6 +83,8 @@ class OfflineManager @Inject constructor(
         val wifiOnly: Boolean = true,
         /** Soloist plays every song in real time: hours of CPU and network, so only on the charger. */
         val chargingOnly: Boolean = true,
+        /** Starting an audio drama episode also downloads the next ones of the series. */
+        val autoDownloadDramas: Boolean = true,
         val parallel: Int = 2,
         val quality: DownloadQuality = DownloadQuality.HIGH,
         val preferOffline: Boolean = false,
@@ -94,6 +96,7 @@ class OfflineManager @Inject constructor(
     private fun readSettings() = Settings(
         wifiOnly = prefs.getBoolean("wifi_only", true),
         chargingOnly = prefs.getBoolean("charging_only", true),
+        autoDownloadDramas = prefs.getBoolean("auto_download_dramas", true),
         parallel = prefs.getInt("parallel", 2).coerceIn(1, MAX_PARALLEL),
         quality = prefs.getString("quality", null)?.let { DownloadQuality.fromName(it) }
             // Before there were three: the old switch.
@@ -106,6 +109,7 @@ class OfflineManager @Inject constructor(
         prefs.edit()
             .putBoolean("wifi_only", new.wifiOnly)
             .putBoolean("charging_only", new.chargingOnly)
+            .putBoolean("auto_download_dramas", new.autoDownloadDramas)
             .putInt("parallel", new.parallel)
             .putString("quality", new.quality.name)
             .putBoolean("prefer_offline", new.preferOffline)

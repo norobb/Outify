@@ -121,13 +121,25 @@ class SearchViewModel @Inject constructor(
         )
 
     private val authorsCache = mutableMapOf<String, List<Profile>>()
+
+    /** Last finished searches, oldest dropped first. */
+    private val resultCache = object : LinkedHashMap<String, List<SearchUiModel>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<SearchUiModel>>) = size > 30
+    }
+    /** Whether the running search treats the query as a podcast search. */
+    private var podcastMode = false
+
     private val _authors = MutableStateFlow<Map<String, Profile>>(emptyMap())
     val authors: StateFlow<Map<String, Profile>> = _authors
 
     init {
+        // The first search after app start also fetches Spotify's query ids (~1 s): do it while typing.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { spClient.search("a", "track", 0, 1) }
+        }
         viewModelScope.launch {
             queryFlow
-                .debounce(500)
+                .debounce(250)
                 .distinctUntilChanged()
                 .combine(collectionSessions.current) { query, lease -> query to lease }
                 .collectLatest { (query, lease) ->
@@ -136,10 +148,17 @@ class SearchViewModel @Inject constructor(
                         _results.value = emptyList()
                         return@collectLatest
                     }
+                    // Typing back to an earlier query (backspace) shows it at once.
+                    val cacheKey = "${System.identityHashCode(lease)}|$query"
+                    resultCache[cacheKey]?.let {
+                        _results.value = it
+                        return@collectLatest
+                    }
 
                     // "… podcast" puts shows/episodes first and searches them without the keyword.
                     val (intentTypes, cleaned) = cc.tomko.outify.services.SearchIntent.detect(query)
                     val podcast = intentTypes.startsWith("show")
+                    podcastMode = podcast
                     val podcastQuery = if (podcast) cleaned else query
                     val music = listOf(
                         R.string.search_section_tracks,
@@ -177,13 +196,16 @@ class SearchViewModel @Inject constructor(
                                 R.string.search_section_artists
                             ) { uris ->
                                 withContext(Dispatchers.IO) {
-                                    uris.mapNotNull { uri ->
-                                        runCatching {
-                                            metadata.getArtistMetadata(uri)
-                                        }.getOrNull()?.let { artist ->
-                                            SearchUiModel.ArtistItem(uri, artist)
+                                    // One request each: in parallel, not one after another.
+                                    uris.map { uri ->
+                                        async {
+                                            runCatching {
+                                                metadata.getArtistMetadata(uri)
+                                            }.getOrNull()?.let { artist ->
+                                                SearchUiModel.ArtistItem(uri, artist)
+                                            }
                                         }
-                                    }
+                                    }.awaitAll().filterNotNull()
                                 }
                             }
                         }
@@ -196,13 +218,16 @@ class SearchViewModel @Inject constructor(
                                 R.string.search_section_albums
                             ) { uris ->
                                 withContext(Dispatchers.IO) {
-                                    uris.mapNotNull { uri ->
-                                        runCatching {
-                                            metadata.getAlbumMetadata(uri)
-                                        }.getOrNull()?.let { album ->
-                                            SearchUiModel.AlbumItem(uri, album)
+                                    // One request each: in parallel, not one after another.
+                                    uris.map { uri ->
+                                        async {
+                                            runCatching {
+                                                metadata.getAlbumMetadata(uri)
+                                            }.getOrNull()?.let { album ->
+                                                SearchUiModel.AlbumItem(uri, album)
+                                            }
                                         }
-                                    }
+                                    }.awaitAll().filterNotNull()
                                 }
                             }
                         }
@@ -215,13 +240,16 @@ class SearchViewModel @Inject constructor(
                                 R.string.search_section_playlists
                             ) { uris ->
                                 withContext(Dispatchers.IO) {
-                                    uris.mapNotNull { uri ->
-                                        runCatching {
-                                            metadata.getPlaylistMetadata(uri, true)
-                                        }.getOrNull()?.let { playlist ->
-                                            SearchUiModel.PlaylistItem(uri, playlist)
+                                    // One request each: in parallel, not one after another.
+                                    uris.map { uri ->
+                                        async {
+                                            runCatching {
+                                                metadata.getPlaylistMetadata(uri, true)
+                                            }.getOrNull()?.let { playlist ->
+                                                SearchUiModel.PlaylistItem(uri, playlist)
+                                            }
                                         }
-                                    }
+                                    }.awaitAll().filterNotNull()
                                 }
                             }
                         }
@@ -234,13 +262,16 @@ class SearchViewModel @Inject constructor(
                                 R.string.search_section_shows
                             ) { uris ->
                                 withContext(Dispatchers.IO) {
-                                    uris.mapNotNull { uri ->
-                                        runCatching {
-                                            metadata.getShowMetadata(uri)
-                                        }.getOrNull()?.let { show ->
-                                            SearchUiModel.ShowItem(uri, show)
+                                    // One request each: in parallel, not one after another.
+                                    uris.map { uri ->
+                                        async {
+                                            runCatching {
+                                                metadata.getShowMetadata(uri)
+                                            }.getOrNull()?.let { show ->
+                                                SearchUiModel.ShowItem(uri, show)
+                                            }
                                         }
-                                    }
+                                    }.awaitAll().filterNotNull()
                                 }
                             }
                         }
@@ -285,6 +316,9 @@ class SearchViewModel @Inject constructor(
                         }
                     }
                     rankResults(query, podcast)
+                    if (queryFlow.value == query && _results.value.none { it is SearchUiModel.SkeletonItem }) {
+                        resultCache[cacheKey] = _results.value
+                    }
                 }
         }
     }
@@ -405,7 +439,10 @@ class SearchViewModel @Inject constructor(
             } else emptyList()
             currentCoroutineContext().ensureActive()
             collectionSessions.ensureCurrent(lease)
-            if (queryFlow.value == query) replaceSkeleton(headerRes, items)
+            if (queryFlow.value == query) {
+                replaceSkeleton(headerRes, items)
+                rankResults(query, podcastMode, final = false)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
@@ -413,60 +450,108 @@ class SearchViewModel @Inject constructor(
             Log.w("SearchViewModel", "$type search failed", e)
             if (queryFlow.value == query && collectionSessions.current.value == lease) {
                 replaceSkeleton(headerRes, emptyList())
+                rankResults(query, podcastMode, final = false)
             }
         }
     }
 
     /**
-     * Once every section has arrived: sort items by relevance + taste, order the sections by
-     * how well they match, and lift the single best hit into a "Top result" section.
+     * Sorts items by relevance + taste, orders the sections by how well they match, and lifts the
+     * single best hit into a "Top result" section. Not [final]: runs as soon as the sections a top
+     * result usually comes from have arrived, so it does not wait for the slow ones; sections
+     * still loading keep their place and skeleton.
      */
-    private suspend fun rankResults(query: String, podcast: Boolean) {
+    private suspend fun rankResults(query: String, podcast: Boolean, final: Boolean = true) {
         val affinity = runCatching { tasteProfile.artistAffinity() }.getOrDefault(emptyMap())
         if (queryFlow.value != query) return
+        val core = if (podcast) listOf(R.string.search_section_shows)
+        else listOf(R.string.search_section_tracks, R.string.search_section_artists, R.string.search_section_albums)
+        val topHeader = SearchUiModel.SectionHeader(R.string.search_section_top)
         _results.update { current ->
-            val sections = mutableListOf<Pair<SearchUiModel.SectionHeader, List<SearchUiModel>>>()
+            val sections = linkedMapOf<Int, List<SearchUiModel>>()
+            val skeletons = mutableMapOf<Int, SearchUiModel>()
+            var header: Int? = null
             for (m in current) when (m) {
-                is SearchUiModel.SectionHeader -> sections += m to emptyList()
-                is SearchUiModel.SkeletonItem -> {}
-                else -> sections.lastOrNull()?.let { (h, items) -> sections[sections.lastIndex] = h to items + m }
+                is SearchUiModel.SectionHeader -> {
+                    header = m.titleRes
+                    if (m.titleRes != R.string.search_section_top) sections.getOrPut(m.titleRes) { emptyList() }
+                }
+                is SearchUiModel.SkeletonItem -> header?.let { skeletons[it] = m }
+                else -> {
+                    // An earlier top result goes back into its own section before ranking again.
+                    val h = (if (header == R.string.search_section_top) sectionOf(m) else header) ?: continue
+                    sections[h] = sections[h].orEmpty() + m
+                }
             }
-            if (sections.any { it.second.isEmpty() }) return@update current // still loading
+            if (final && skeletons.isNotEmpty()) return@update current // still loading
+            // The early top result is shown once; only the final ranking may change it.
+            if (!final && (core.any { it in skeletons } || current.firstOrNull() == topHeader)) return@update current
 
-            val ranked = sections.map { (header, items) ->
-                val candidates = items.map { it.toCandidate() }
-                val sorted = SearchRanker.rank(candidates, query, affinity)
-                val talk = header.titleRes == R.string.search_section_shows ||
-                    header.titleRes == R.string.search_section_episodes
+            val ranked = sections.filterKeys { it !in skeletons }.map { (res, items) ->
+                val sorted = SearchRanker.rank(items.map { it.toCandidate() }, query, affinity)
+                val talk = res == R.string.search_section_shows || res == R.string.search_section_episodes
                 // Playlists match almost any query by name; they only lead when nothing else fits.
                 val bias = when {
                     podcast && talk -> 10.0
-                    header.titleRes == R.string.search_section_playlists -> -1.5
-                    header.titleRes == R.string.search_section_episodes -> -0.5
-                    header.titleRes == R.string.search_section_profiles -> -2.0
+                    res == R.string.search_section_playlists -> -1.5
+                    res == R.string.search_section_episodes -> -0.5
+                    res == R.string.search_section_profiles -> -2.0
                     else -> 0.0
                 }
                 val best = sorted.take(3).withIndex().maxOfOrNull { (i, it) ->
                     SearchRanker.score(it.toCandidate(), i, query, affinity)
                 } ?: Double.NEGATIVE_INFINITY
-                Triple(header, sorted, best + bias)
-            }.sortedByDescending { it.third }
+                Triple(res, sorted, best + bias)
+            }.let { if (final) it.sortedByDescending { r -> r.third } else it }
 
-            val top = ranked.firstOrNull()?.second?.firstOrNull()
-                ?.takeIf { SearchRanker.textMatch(it.toCandidate().title, query) >= 1 }
+            val top = dominantAlbum(sections[R.string.search_section_tracks].orEmpty(), ranked.flatMap { it.second })
+                ?: ranked.maxByOrNull { it.third }?.second?.firstOrNull()
+                    ?.takeIf { SearchRanker.textMatch(it.toCandidate().title, query) >= 1 }
+            val byRes = ranked.associate { it.first to it.second }
             buildList {
                 if (top != null) {
                     add(SearchUiModel.SectionHeader(R.string.search_section_top))
                     add(top)
                 }
-                ranked.forEach { (header, items, _) ->
-                    val rest = items.filter { it !== top }
-                    if (rest.isNotEmpty()) {
-                        add(header); addAll(rest)
+                val order = if (final) ranked.map { it.first } else sections.keys.toList()
+                order.forEach { res ->
+                    val skeleton = skeletons[res]
+                    val rest = byRes[res].orEmpty().filter { it !== top }
+                    if (skeleton != null) {
+                        add(SearchUiModel.SectionHeader(res)); add(skeleton)
+                    } else if (rest.isNotEmpty()) {
+                        add(SearchUiModel.SectionHeader(res)); addAll(rest)
                     }
                 }
             }
         }
+    }
+
+    private fun sectionOf(m: SearchUiModel): Int? = when (m) {
+        is SearchUiModel.TrackItem -> R.string.search_section_tracks
+        is SearchUiModel.ArtistItem -> R.string.search_section_artists
+        is SearchUiModel.AlbumItem -> R.string.search_section_albums
+        is SearchUiModel.PlaylistItem -> R.string.search_section_playlists
+        is SearchUiModel.ShowItem -> R.string.search_section_shows
+        is SearchUiModel.EpisodeItem -> R.string.search_section_episodes
+        is SearchUiModel.ProfileItem -> R.string.search_section_profiles
+        else -> null
+    }
+
+    /**
+     * Many track hits from one album (the chapters of an audio drama, a whole record) mean the
+     * album is what was searched for: it becomes the top result instead of one of its tracks.
+     */
+    private fun dominantAlbum(
+        trackSection: List<SearchUiModel>,
+        all: List<SearchUiModel>,
+    ): SearchUiModel? {
+        val tracks = trackSection.filterIsInstance<SearchUiModel.TrackItem>()
+        val (albumUri, count) = tracks.mapNotNull { it.track.album?.uri }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value } ?: return null
+        if (count < 3 || count * 2 < tracks.size) return null
+        return all.firstOrNull { it is SearchUiModel.AlbumItem && it.uri == albumUri }
+            ?: tracks.first { it.track.album?.uri == albumUri }.track.album?.let { SearchUiModel.AlbumItem(it.uri, it) }
     }
 
     private fun SearchUiModel.toCandidate(): SearchRanker.Candidate<SearchUiModel> = when (this) {

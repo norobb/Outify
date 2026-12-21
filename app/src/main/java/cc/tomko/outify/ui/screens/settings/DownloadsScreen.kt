@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Favorite
@@ -256,6 +257,15 @@ fun DownloadsScreen(
                         icon = { Icon(Icons.Default.BatteryChargingFull, contentDescription = null) },
                         isChecked = settings.chargingOnly,
                         onCheckedChange = { on -> viewModel.updateSettings { it.copy(chargingOnly = on) } },
+                    )
+                }
+                entry {
+                    SwitchPreferenceEntry(
+                        title = { Text(stringResource(R.string.offline_auto_dramas)) },
+                        description = stringResource(R.string.offline_auto_dramas_desc),
+                        icon = { Icon(Icons.Default.Headphones, contentDescription = null) },
+                        isChecked = settings.autoDownloadDramas,
+                        onCheckedChange = { on -> viewModel.updateSettings { it.copy(autoDownloadDramas = on) } },
                     )
                 }
                 entry {

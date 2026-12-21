@@ -74,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.tomko.outify.MyIcons
 import cc.tomko.outify.R
+import cc.tomko.outify.data.repository.displayName
 import cc.tomko.outify.core.model.Artist
 import cc.tomko.outify.core.model.Track
 import cc.tomko.outify.ui.components.rows.SwipeGesture
@@ -600,7 +601,9 @@ fun SharedTransitionScope.QueueBottomSheet(
                                                     SwipeableTrackRowConfigured(
                                                         startGestures = startGestures,
                                                         endGestures = endGestures,
-                                                        track = item.audio.sourceTrack,
+                                                        track = remember(item.audio.sourceTrack) {
+                                                            item.audio.sourceTrack?.let { it.copy(name = it.displayName()) }
+                                                        },
                                                         currentAudio = currentTrack,
                                                         isPlaybackPlaying = isPlaybackPlaying,
                                                         onRowClick = remember(item.audio.uri) {

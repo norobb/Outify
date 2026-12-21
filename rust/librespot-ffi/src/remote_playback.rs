@@ -55,6 +55,8 @@ pub struct Snapshot {
     allowed: Vec<&'static str>,
     /// What the active device plays next (a Jam's queue is the host's), capped.
     queue: Vec<QueueEntry>,
+    /// What the active device played before, oldest first, capped to the latest.
+    previous: Vec<QueueEntry>,
 }
 
 #[derive(Serialize)]
@@ -196,6 +198,16 @@ pub fn snapshot(
             .iter()
             .filter(|t| !t.uri.is_empty())
             .take(100)
+            .map(|t| QueueEntry {
+                uri: t.uri.clone(),
+                is_queue: t.provider == "queue",
+            })
+            .collect(),
+        previous: p
+            .prev_tracks
+            .iter()
+            .skip(p.prev_tracks.len().saturating_sub(100))
+            .filter(|t| !t.uri.is_empty())
             .map(|t| QueueEntry {
                 uri: t.uri.clone(),
                 is_queue: t.provider == "queue",

@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
+import cc.tomko.outify.data.repository.displayName
 import cc.tomko.outify.core.model.CoverSize
 import cc.tomko.outify.core.model.getCover
 import cc.tomko.outify.data.setting.LocalUiSettings
@@ -258,7 +259,7 @@ fun MiniPlayer(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = currentAudio?.name
+                        text = currentAudio?.displayName()
                             ?: stringResource(R.string.player_nothing_playing),
                         style = MaterialTheme.typography.bodyLargeEmphasized,
                         fontWeight = FontWeight.Medium,

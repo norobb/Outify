@@ -216,4 +216,14 @@
     <string name="audio_drama_chapters">Kapitel</string>
     <string name="audio_drama_mark">Als Hörspiel behandeln</string>
     <string name="audio_drama_unmark">Als Musik behandeln</string>
+    <string name="audio_drama_next">Nächste Folge</string>
+    <string name="audio_drama_remove">Aus „Hörspiele fortsetzen“ entfernen</string>
+    <string name="offline_auto_dramas">Nächste Hörspiel-Folgen laden</string>
+    <string name="offline_auto_dramas_desc">Wenn du eine Folge startest, werden die zwei danach mit heruntergeladen</string>
+    <string name="reset_settings_title">Alle Einstellungen zurücksetzen?</string>
+    <string name="reset_settings_text">Darstellung, Wiedergabe und Gesten kommen auf die Standardwerte zurück. Gespeicherte Warteschlangen, Suchverlauf, Ordner und Hörspiel-Stände bleiben erhalten.</string>
+    <string name="reset_gestures_title">Gesten zurücksetzen?</string>
+    <string name="reset_gestures_text">Deine eigenen Wischgesten werden durch die Standardgesten ersetzt.</string>
+    <string name="clear_history_title">Suchverlauf löschen?</string>
+    <string name="clear_history_text">Alle gespeicherten Suchen werden entfernt.</string>
 </resources>

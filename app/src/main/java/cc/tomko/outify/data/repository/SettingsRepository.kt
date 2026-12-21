@@ -101,6 +101,11 @@ class SettingsRepository @Inject constructor(
                 booleanPreferencesKey("show_system_navigation_padding")
         }
 
+        object AudioDrama {
+            val PROGRESS = stringPreferencesKey("audio_drama_progress")
+            val OVERRIDES = stringPreferencesKey("audio_drama_overrides")
+        }
+
         object Queue {
             val QUEUES = stringPreferencesKey("saved_queues_v1")
             val ACTIVE_ID = stringPreferencesKey("active_queue_id")
@@ -145,7 +150,8 @@ class SettingsRepository @Inject constructor(
             gestureSettings = if (enabled) decodeGestures(prefs[Keys.Gesture.GESTURES]) else emptyList(),
 
             // Dynamic theme
-            dynamicTheme = prefs[Keys.Interface.DYNAMIC_THEME] ?: true,
+            // Material You (wallpaper colours) by default; album colours only when chosen.
+            dynamicTheme = prefs[Keys.Interface.DYNAMIC_THEME] ?: false,
             dynamicSystem = prefs[Keys.Interface.DYNAMIC_SYSTEM] ?: true,
             accentColor = Color(accentColor.toInt()),
             pureBlack = prefs[Keys.Interface.PURE_BLACK] ?: false,
@@ -579,9 +585,19 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /** Settings only: the user's data in the same store (queues, history, folders, audio drama progress, account) stays. */
     suspend fun resetSettings() {
+        val data = setOf(
+            Keys.Queue.QUEUES, Keys.Queue.ACTIVE_ID, Keys.Search.SEARCH_HISTORY, Keys.Folders.FOLDERS,
+            Keys.AudioDrama.PROGRESS, Keys.AudioDrama.OVERRIDES,
+            Keys.Playback.LAST_TRACK_URI, Keys.Playback.LAST_CONTEXT_URI, Keys.Playback.LAST_POSITION_MS,
+            Keys.USER_ID, Keys.USERNAME, Keys.USER_IMAGE_URL,
+        ).map { it.name }.toSet()
         dataStore.edit { prefs ->
+            val kept = prefs.asMap().filterKeys { it.name in data }
             prefs.clear()
+            @Suppress("UNCHECKED_CAST")
+            kept.forEach { (key, value) -> prefs[key as androidx.datastore.preferences.core.Preferences.Key<Any>] = value }
         }
     }
 }
@@ -614,7 +630,7 @@ data class InterfaceSettings(
         )
     ),
     // Dynamic theme
-    val dynamicTheme: Boolean = true,
+    val dynamicTheme: Boolean = false,
     val dynamicSystem: Boolean = true,
     val pureBlack: Boolean = false,
     val highContrastCompat: Boolean = false,

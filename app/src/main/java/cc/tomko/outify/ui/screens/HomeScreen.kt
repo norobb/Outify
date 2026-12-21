@@ -47,12 +47,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -173,12 +178,31 @@ fun SharedTransitionScope.HomeScreen(
                         SectionTitle(stringResource(R.string.audio_drama_continue_title))
                         audioDramas.forEach { saved ->
                             key(saved.albumUri) {
-                                cc.tomko.outify.ui.components.AudioDramaResumeCard(
-                                    progress = saved,
-                                    onResume = { viewModel.resumeAudioDrama(saved) },
-                                    onOpen = { backStack.add(Route.AlbumScreen(saved.albumUri)) },
+                                val dismiss = androidx.compose.material3.rememberSwipeToDismissBoxState()
+                                val dismissScope = rememberCoroutineScope()
+                                val remove = stringResource(R.string.audio_drama_remove)
+                                androidx.compose.material3.SwipeToDismissBox(
+                                    state = dismiss,
+                                    backgroundContent = {},
+                                    onDismiss = {
+                                        viewModel.forgetAudioDrama(saved.albumUri)
+                                        // The list saves this state per item: left "dismissed", the drama would be removed again on return.
+                                        dismissScope.launch { dismiss.reset() }
+                                    },
                                     modifier = Modifier.padding(horizontal = 24.dp),
-                                )
+                                ) {
+                                    cc.tomko.outify.ui.components.AudioDramaResumeCard(
+                                        progress = saved,
+                                        onResume = { viewModel.resumeAudioDrama(saved) },
+                                        onOpen = { backStack.add(Route.AlbumScreen(saved.albumUri)) },
+                                        // Swiping is not reachable for everyone: same action for screen readers.
+                                        modifier = Modifier.semantics {
+                                            customActions = listOf(
+                                                CustomAccessibilityAction(remove) { viewModel.forgetAudioDrama(saved.albumUri); true }
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
+import cc.tomko.outify.data.repository.displayName
 import cc.tomko.outify.core.model.Artist
 import cc.tomko.outify.core.model.CoverSize
 import cc.tomko.outify.core.model.Episode
@@ -682,7 +683,7 @@ private fun MoreActionsSection(
                         tint = contentColor
                     )
                 }
-                DropdownMenu(expanded = menu != 0, onDismissRequest = { menu = 0 }) {
+                DropdownMenu(expanded = menu != 0, onDismissRequest = { menu = 0 }, shape = RoundedCornerShape(20.dp)) {
                     if (menu == 1) {
                         if (onInfoClick != null) {
                             DropdownMenuItem(
@@ -1021,7 +1022,7 @@ private fun AudioMetadataSection(
             canScroll = isPlaying,
         ) {
             Text(
-                text = audio?.name ?: "Not playing",
+                text = audio?.displayName() ?: "Not playing",
                 style = titleStyle,
                 maxLines = 1,
                 softWrap = false,

@@ -105,6 +105,8 @@ class HomeViewModel @Inject constructor(
         list.filter { !it.finished && it.artistUri?.let(overrides::get) != false }.take(3)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    fun forgetAudioDrama(albumUri: String) = audioDramaRepository.forget(albumUri)
+
     fun resumeAudioDrama(progress: cc.tomko.outify.data.repository.AudioDramaProgress) {
         viewModelScope.launch { audioDramaRepository.resume(progress) }
     }

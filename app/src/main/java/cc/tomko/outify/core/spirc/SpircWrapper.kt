@@ -761,6 +761,7 @@ class SpircWrapper @Inject constructor(
      */
     override suspend fun previousTracks(): List<QueueTrackDto> = withContext(Dispatchers.IO) {
         if (offlineActive) return@withContext emptyList()
+        connectPlayback.snapshot.value?.takeIf { it.isRemote }?.let { return@withContext it.previous }
         val previousTracksJson = Spirc.previousTracks()
         if (previousTracksJson.isEmpty() || previousTracksJson == "[]") return@withContext emptyList()
 

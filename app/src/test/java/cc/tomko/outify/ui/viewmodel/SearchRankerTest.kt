@@ -26,8 +26,17 @@ class SearchRankerTest {
     }
 
     @Test
+    fun germanSpellingsAndSymbolsMatch() {
+        assertEquals(1, SearchRanker.textMatch("Die drei ???: und das weiße Auge", "drei fragezeichen weisse auge"))
+        assertEquals(2, SearchRanker.textMatch("Fünf Freunde", "fuenf"))
+        assertEquals(2, SearchRanker.textMatch("Fünf Freunde", "fünf"))
+    }
+
+    @Test
     fun podcastIntentSearchesShowsWithCleanedQuery() {
         assertEquals("show,episode" to "Hotel Matze", SearchIntent.detect("Hotel Matze Podcast"))
         assertEquals("track,artist,album,playlist" to "Halo", SearchIntent.detect("Halo"))
+        assertEquals("show,episode" to "Hotel Matze", SearchIntent.detect("Hotel Matze Folge"))
+        assertEquals("album" to "drei fragezeichen folge 241", SearchIntent.detect("drei fragezeichen folge 241"))
     }
 }

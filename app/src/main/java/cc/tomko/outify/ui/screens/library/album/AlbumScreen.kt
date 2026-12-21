@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
+import cc.tomko.outify.data.repository.AudioDramaDetector
 import cc.tomko.outify.ScreenBottomPadding
 import cc.tomko.outify.core.model.CoverSize
 import cc.tomko.outify.core.model.getCover
@@ -202,7 +203,10 @@ fun SharedTransitionScope.AlbumDetailScreen(
                     itemsIndexed(tracks, key = { _, track -> "album_song_${track.uri}" }) { index, track ->
                         val isHighlighted = track.uri == highlightedUri
                         SwipeableTrackRowConfigured(
-                            track = track,
+                            // Chapter names repeat the episode title; on a drama show only what differs.
+                            track = if (isAudioDrama) remember(track, album.name) {
+                                track.copy(name = AudioDramaDetector.shortTitle(track.name, album.name))
+                            } else track,
                             modifier = when {
                                 isHighlighted -> Modifier.background(MaterialTheme.colorScheme.primaryContainer)
                                 // Chapters before the saved one are heard, dimmed like played episodes.

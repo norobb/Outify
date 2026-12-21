@@ -812,4 +812,14 @@
     <string name="audio_drama_chapters">Chapters</string>
     <string name="audio_drama_mark">Treat as audio drama</string>
     <string name="audio_drama_unmark">Treat as music</string>
+    <string name="audio_drama_next">Next episode</string>
+    <string name="audio_drama_remove">Remove from continue listening</string>
+    <string name="offline_auto_dramas">Download next audio drama episodes</string>
+    <string name="offline_auto_dramas_desc">Starting an episode also downloads the two after it</string>
+    <string name="reset_settings_title">Reset all settings?</string>
+    <string name="reset_settings_text">Appearance, playback and gesture settings go back to their defaults. Saved queues, search history, folders and audio drama progress stay.</string>
+    <string name="reset_gestures_title">Reset gestures?</string>
+    <string name="reset_gestures_text">Your custom swipe gestures are replaced by the default ones.</string>
+    <string name="clear_history_title">Clear search history?</string>
+    <string name="clear_history_text">All saved searches are removed.</string>
 </resources>

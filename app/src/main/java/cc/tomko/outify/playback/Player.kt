@@ -430,7 +430,6 @@ class Player @Inject constructor(
         return Futures.immediateVoidFuture()
     }
 
-    // TODO: Handle repeat mode
     override fun handleSetRepeatMode(repeatMode: Int): ListenableFuture<*> {
         if (stateHolder.offlineActive) {
             spirc.offline.setRepeat(
@@ -442,11 +441,12 @@ class Player @Inject constructor(
             )
             return Futures.immediateVoidFuture()
         }
-//        spirc.setRepeatMode(when (repeatMode) {
-//            Player.REPEAT_MODE_ONE -> RepeatMode.ONE
-//            Player.REPEAT_MODE_ALL -> RepeatMode.ALL
-//            else -> RepeatMode.NONE
-//        })
+        scope.launch(Dispatchers.IO) {
+            spirc.repeat(
+                repeat = repeatMode != Player.REPEAT_MODE_OFF,
+                repeatTrack = repeatMode == Player.REPEAT_MODE_ONE,
+            )
+        }
         return Futures.immediateVoidFuture()
     }
 

@@ -40,6 +40,8 @@ data class ConnectPlayback(
     val allowed: List<String> = emptyList(),
     /** What the active device plays next; a Jam's queue is the host's. */
     val queue: List<cc.tomko.outify.core.spirc.QueueTrackDto> = emptyList(),
+    /** What the active device played before, oldest first. */
+    val previous: List<cc.tomko.outify.core.spirc.QueueTrackDto> = emptyList(),
 ) {
     val isLocal: Boolean get() = target.deviceId.isNotBlank() && target.deviceId == localDeviceId
     val isRemote: Boolean get() = target.deviceId.isNotBlank() && !isLocal
