@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
@@ -95,6 +96,7 @@ fun DownloadsScreen(
                     val text = when {
                         status.blocked == OfflineManager.REASON_OFFLINE -> stringResource(R.string.offline_status_no_network)
                         status.blocked == OfflineManager.REASON_WIFI -> stringResource(R.string.offline_status_wifi)
+                        status.blocked == OfflineManager.REASON_CHARGING -> stringResource(R.string.offline_status_charging)
                         status.blocked == OfflineManager.REASON_NO_SOLOIST -> stringResource(R.string.offline_status_no_soloist)
                         status.blocked != null -> stringResource(R.string.offline_status_blocked, status.blocked!!)
                         status.running && status.active.isNotEmpty() ->
@@ -245,6 +247,15 @@ fun DownloadsScreen(
                         icon = { Icon(Icons.Default.Wifi, contentDescription = null) },
                         isChecked = settings.wifiOnly,
                         onCheckedChange = { on -> viewModel.updateSettings { it.copy(wifiOnly = on) } },
+                    )
+                }
+                entry {
+                    SwitchPreferenceEntry(
+                        title = { Text(stringResource(R.string.offline_charging_only)) },
+                        description = stringResource(R.string.offline_charging_only_desc),
+                        icon = { Icon(Icons.Default.BatteryChargingFull, contentDescription = null) },
+                        isChecked = settings.chargingOnly,
+                        onCheckedChange = { on -> viewModel.updateSettings { it.copy(chargingOnly = on) } },
                     )
                 }
                 entry {

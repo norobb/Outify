@@ -729,6 +729,7 @@
     <string name="offline_you_are_offline">You are offline</string>
     <string name="offline_status_no_network">Downloaded songs play from this phone. The queue continues once you are back online.</string>
     <string name="offline_status_wifi">Waiting for Wi-Fi</string>
+    <string name="offline_status_charging">Waiting for a charger</string>
     <string name="offline_status_blocked">Stopped: %s</string>
     <string name="offline_status_running">%d songs left</string>
     <string name="offline_status_preparing">Getting ready…</string>
@@ -747,6 +748,8 @@
     <string name="offline_section_settings">Settings</string>
     <string name="offline_wifi_only">Download on Wi-Fi only</string>
     <string name="offline_wifi_only_desc">Mobile data stays untouched</string>
+    <string name="offline_charging_only">Download only while charging</string>
+    <string name="offline_charging_only_desc">Recording songs takes about as long as playing them and drains the battery</string>
     <string name="offline_quality">Quality</string>
     <string name="offline_quality_normal">Normal</string>
     <string name="offline_quality_high">High</string>

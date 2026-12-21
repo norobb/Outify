@@ -1,10 +1,13 @@
 package cc.tomko.outify.offline
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.BatteryManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import cc.tomko.outify.ALBUM_COVER_URL
@@ -78,6 +81,8 @@ class OfflineManager @Inject constructor(
 
     data class Settings(
         val wifiOnly: Boolean = true,
+        /** Soloist plays every song in real time: hours of CPU and network, so only on the charger. */
+        val chargingOnly: Boolean = true,
         val parallel: Int = 2,
         val quality: DownloadQuality = DownloadQuality.HIGH,
         val preferOffline: Boolean = false,
@@ -88,6 +93,7 @@ class OfflineManager @Inject constructor(
 
     private fun readSettings() = Settings(
         wifiOnly = prefs.getBoolean("wifi_only", true),
+        chargingOnly = prefs.getBoolean("charging_only", true),
         parallel = prefs.getInt("parallel", 2).coerceIn(1, MAX_PARALLEL),
         quality = prefs.getString("quality", null)?.let { DownloadQuality.fromName(it) }
             // Before there were three: the old switch.
@@ -99,6 +105,7 @@ class OfflineManager @Inject constructor(
         val new = transform(_settings.value).let { it.copy(parallel = it.parallel.coerceIn(1, MAX_PARALLEL)) }
         prefs.edit()
             .putBoolean("wifi_only", new.wifiOnly)
+            .putBoolean("charging_only", new.chargingOnly)
             .putInt("parallel", new.parallel)
             .putString("quality", new.quality.name)
             .putBoolean("prefer_offline", new.preferOffline)
@@ -121,6 +128,29 @@ class OfflineManager @Inject constructor(
         val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         val unmetered = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
         return NetworkState(online, unmetered)
+    }
+
+    // Power
+
+    private val _charging = MutableStateFlow(readCharging())
+
+    private fun readCharging(): Boolean {
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+    }
+
+    /** Runtime only (implicit broadcasts reach no manifest receiver): a dead process starts again with the app. */
+    private fun watchPower() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
+        ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                _charging.value = intent.action == Intent.ACTION_POWER_CONNECTED
+                if (_charging.value) kick()
+            }
+        }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     /** No working internet connection: play what is downloaded. */
@@ -168,15 +198,18 @@ class OfflineManager @Inject constructor(
         val running: Boolean,
         val blocked: String?,
         val wifiOnly: Boolean,
+        val needsCharger: Boolean,
     )
 
     val status: StateFlow<Status> = combine(
-        combine(_active, _running, _blocked, _settings) { a, r, b, s -> RunState(a, r, b, s.wifiOnly) },
+        combine(_active, _running, _blocked, _settings, _charging) { a, r, b, s, c ->
+            RunState(a, r, b, s.wifiOnly, s.chargingOnly && !c)
+        },
         dao.observePendingCount(MAX_ATTEMPTS),
         dao.observeFailedCount(MAX_ATTEMPTS),
         dao.observeBytes(),
         _network,
-    ) { (active, running, blocked, wifiOnly), pending, failed, bytes, net ->
+    ) { (active, running, blocked, wifiOnly, needsCharger), pending, failed, bytes, net ->
         Status(
             running = running,
             active = active.values.sortedBy { it.name },
@@ -187,6 +220,7 @@ class OfflineManager @Inject constructor(
                 pending == 0 -> null
                 !net.online -> REASON_OFFLINE
                 wifiOnly && !net.unmetered -> REASON_WIFI
+                needsCharger -> REASON_CHARGING
                 else -> null
             },
         )
@@ -194,6 +228,7 @@ class OfflineManager @Inject constructor(
 
     init {
         watchNetwork()
+        watchPower()
         scope.launch {
             dao.requeueInterrupted()
             library.withLock { removeOrphans() }
@@ -229,7 +264,8 @@ class OfflineManager @Inject constructor(
     /** Whether the queue may run now. */
     fun canDownload(): Boolean {
         val net = _network.value
-        return net.online && (!_settings.value.wifiOnly || net.unmetered)
+        return net.online && (!_settings.value.wifiOnly || net.unmetered) &&
+            (!_settings.value.chargingOnly || _charging.value)
     }
 
     /**
@@ -469,14 +505,21 @@ class OfflineManager @Inject constructor(
             }
             SoloistTrackDownloader.killStrays()
             val slots = _settings.value.parallel
-            val failedThisRun = java.util.Collections.synchronizedSet(HashSet<String>())
-            coroutineScope {
-                repeat(slots) { slot ->
-                    launch {
-                        // Staggered, so the Soloists do not all sign in at once.
-                        delay(slot * 1_500L)
-                        val downloader: TrackDownloader = SoloistTrackDownloader(context, slot)
-                        worker(downloader, failedThisRun)
+            // Interrupted songs (Spotify paused the stream) wait for the next round, not the next app start.
+            for (round in 0 until MAX_ROUNDS) {
+                if (round > 0) {
+                    if (_blocked.value != null || !canDownload() || dao.pending(1, MAX_ATTEMPTS).isEmpty()) break
+                    delay(RETRY_DELAY_MS)
+                }
+                val failedThisRun = java.util.Collections.synchronizedSet(HashSet<String>())
+                coroutineScope {
+                    repeat(slots) { slot ->
+                        launch {
+                            // Staggered, so the Soloists do not all sign in at once.
+                            delay(slot * 1_500L)
+                            val downloader: TrackDownloader = SoloistTrackDownloader(context, slot)
+                            worker(downloader, failedThisRun)
+                        }
                     }
                 }
             }
@@ -571,6 +614,8 @@ class OfflineManager @Inject constructor(
         private const val TAG = "Offline"
         const val MAX_ATTEMPTS = 3
         const val MAX_PARALLEL = 4
+        private const val MAX_ROUNDS = 6
+        private const val RETRY_DELAY_MS = 60_000L
 
         const val KIND_PLAYLIST = "playlist"
         const val KIND_ALBUM = "album"
@@ -578,6 +623,7 @@ class OfflineManager @Inject constructor(
 
         const val REASON_OFFLINE = "offline"
         const val REASON_WIFI = "wifi"
+        const val REASON_CHARGING = "charging"
         const val REASON_NO_SOLOIST = "no_soloist"
 
         /** One key per collection: playlist URIs come with and without the owner. */

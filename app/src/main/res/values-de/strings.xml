@@ -132,6 +132,7 @@
     <string name="offline_you_are_offline">Du bist offline</string>
     <string name="offline_status_no_network">Heruntergeladene Songs spielen vom Handy. Die Warteschlange geht weiter, sobald du wieder online bist.</string>
     <string name="offline_status_wifi">Wartet auf WLAN</string>
+    <string name="offline_status_charging">Wartet aufs Ladegerät</string>
     <string name="offline_status_blocked">Angehalten: %s</string>
     <string name="offline_status_running">Noch %d Songs</string>
     <string name="offline_status_preparing">Wird vorbereitet…</string>
@@ -150,6 +151,8 @@
     <string name="offline_section_settings">Einstellungen</string>
     <string name="offline_wifi_only">Nur über WLAN laden</string>
     <string name="offline_wifi_only_desc">Mobile Daten bleiben unangetastet</string>
+    <string name="offline_charging_only">Nur beim Laden herunterladen</string>
+    <string name="offline_charging_only_desc">Songs aufzunehmen dauert so lange wie sie abzuspielen und kostet viel Akku</string>
     <string name="offline_quality">Qualität</string>
     <string name="offline_quality_normal">Normal</string>
     <string name="offline_quality_high">Hoch</string>
