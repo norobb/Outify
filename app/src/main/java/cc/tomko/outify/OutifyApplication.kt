@@ -123,6 +123,12 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
         }
 
         appScope.launch {
+            settingsRepository.crossfadeMillis.collect {
+                cc.tomko.outify.soloist.SoloistManager.setCrossfade(it)
+            }
+        }
+
+        appScope.launch {
             LibrespotFfi.libInit(applicationContext)
             spircController.start()
             userProfileCache.start(appScope)

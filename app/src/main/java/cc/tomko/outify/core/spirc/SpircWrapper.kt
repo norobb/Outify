@@ -276,7 +276,6 @@ class SpircWrapper @Inject constructor(
     /** Reflects a lifecycle state published by [SpircController]. */
     fun onStateChanged(state: SpircState) {
         _isUsable.value = state.isUsable
-        if (!state.isUsable) connectPlayback.clear()
         // Spotify's attribute push at login would otherwise decide continuous playback.
         if (state == SpircState.Ready) applyAutoplay(autoplayEnabled)
     }
