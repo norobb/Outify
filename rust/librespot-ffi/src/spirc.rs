@@ -629,7 +629,11 @@ pub async fn remote_command(command: crate::remote_playback::Command) -> Result<
         crate::remote_playback::validate(&spirc.current_connect_devices()?, &command, spirc.session().device_id())
     };
     guard()?;
-    let (method, endpoint, body) = crate::remote_playback::wire(&command, spirc.session().device_id())?;
+    let (method, endpoint, body) = if command.action == "set_queue" {
+        crate::remote_playback::wire_set_queue(&spirc.current_connect_devices()?, &command, spirc.session().device_id())?
+    } else {
+        crate::remote_playback::wire(&command, spirc.session().device_id())?
+    };
     crate::native_request::request_guarded(spirc.session(), &identity, method, &endpoint,
         "application/json", &body, true, guard).await?;
     Ok(())
@@ -677,6 +681,7 @@ async fn device_command(
         value: None,
         play,
         queue_uri,
+        queue: None,
     };
     let (method, endpoint, body) = crate::remote_playback::wire(&command, &local)?;
     let guard = || {
@@ -1528,7 +1533,18 @@ mod tests {
     }
 
     #[test]
-    fn pending_command_ack_expires_after_its_timeout() {
+    // One test: both halves use the global PENDING_COMMAND, and tests run in parallel.
+    fn watchdog_is_idle_without_a_runtime_and_a_pending_ack_expires() {
+        // No watchdog runs in a unit test, so nothing is alive.
+        assert!(!task_alive(), "no task can be alive without a runtime");
+        // No pending command may be reported as armed: either the tracker was
+        // never initialized, or it holds no marker.
+        assert!(
+            matches!(command_ack_diagnostics().as_str(), "none" | "unavailable"),
+            "unexpected command ack diagnostics: {}",
+            command_ack_diagnostics()
+        );
+
         PENDING_COMMAND.get_or_init(|| Mutex::new(None));
 
         arm_command_ack(1, "play");
@@ -1551,18 +1567,5 @@ mod tests {
         // A pending command from an older generation must never affect the
         // current runtime.
         assert_eq!(pending_command_expired(2), None);
-    }
-
-    #[test]
-    fn watchdog_reports_no_liveness_without_a_runtime() {
-        // No watchdog runs in a unit test, so nothing is alive.
-        assert!(!task_alive(), "no task can be alive without a runtime");
-        // No pending command may be reported as armed: either the tracker was
-        // never initialized, or it holds no marker.
-        assert!(
-            matches!(command_ack_diagnostics().as_str(), "none" | "unavailable"),
-            "unexpected command ack diagnostics: {}",
-            command_ack_diagnostics()
-        );
     }
 }

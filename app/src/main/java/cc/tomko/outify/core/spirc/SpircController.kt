@@ -2,20 +2,24 @@ package cc.tomko.outify.core.spirc
 
 import cc.tomko.outify.soloist.SoloistManager
 import android.util.Log
+import cc.tomko.outify.core.AuthManager
 import cc.tomko.outify.core.Session
 import cc.tomko.outify.core.SessionCallback
 import cc.tomko.outify.core.jam.JamClient
 import cc.tomko.outify.core.jam.JamException
 import cc.tomko.outify.data.repository.CollectionSyncCoordinator
 import cc.tomko.outify.data.repository.SettingsRepository
+import cc.tomko.outify.offline.OfflineManager
 import cc.tomko.outify.playback.PlaybackStateHolder
 import cc.tomko.outify.playback.model.getSpeed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -31,6 +35,9 @@ private const val TAG = "SpircController"
 /** Upper bound for [SpircController.restartAndAwaitReady]. */
 private const val RESTART_TIMEOUT_MS = 30_000L
 
+/** Waits before the restarts after a new network; DNS often needs a moment. */
+private val NETWORK_RETRY_DELAYS_MS = listOf(2_000L, 10_000L, 30_000L, 60_000L)
+
 /**
  * Owns the spirc lifecycle.
  */
@@ -42,6 +49,8 @@ class SpircController @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val jam: JamClient,
     private val collectionSync: CollectionSyncCoordinator,
+    private val authManager: AuthManager,
+    private val offline: OfflineManager,
 ) {
     private val _state = MutableStateFlow(SpircState.Stopped)
 
@@ -81,6 +90,7 @@ class SpircController @Inject constructor(
         } catch (error: JamException) {
             Log.w(TAG, "Jam listener registration failed", error)
         }
+        spirc.scope.launch { offline.network.collectLatest { if (it.online) reviveAfterNetworkLoss() } }
         session.initializeSession(object : SessionCallback {
             override fun onInitialized() {
                 spirc.scope.launch {
@@ -153,6 +163,20 @@ class SpircController @Inject constructor(
         }
     }
 
+    /** The native side gives up after a few attempts without network and does not try again by itself. */
+    private suspend fun reviveAfterNetworkLoss() {
+        for (wait in NETWORK_RETRY_DELAYS_MS) {
+            if (awaitSettled() == SpircState.Ready) return
+            delay(wait)
+            if (_state.value != SpircState.Failed) continue
+            if (!withContext(Dispatchers.IO) { authManager.hasCachedCredentials() }) return
+            restart("network returned")
+        }
+    }
+
+    private suspend fun awaitSettled(): SpircState =
+        state.first { it == SpircState.Ready || it == SpircState.Failed }
+
     /**
      * Requests a restart and suspends until the runtime is usable again.
      */
@@ -163,7 +187,7 @@ class SpircController @Inject constructor(
         restart(reason)
 
         val settled = withTimeoutOrNull(timeoutMs.milliseconds) {
-            state.first { it == SpircState.Ready || it == SpircState.Failed }
+            awaitSettled()
         }
 
         return settled == SpircState.Ready

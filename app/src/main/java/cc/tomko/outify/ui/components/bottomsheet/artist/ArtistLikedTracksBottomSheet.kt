@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cc.tomko.outify.ALBUM_COVER_URL
@@ -155,8 +156,9 @@ fun SharedTransitionScope.ArtistLikedTracksBottomSheet(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    text = stringResource(
-                                        R.string.count_liked_songs_bullet,
+                                    text = pluralStringResource(
+                                        R.plurals.count_liked_songs_bullet,
+                                        likedTracks.size,
                                         likedTracks.size
                                     ),
                                     style = MaterialTheme.typography.bodySmall,

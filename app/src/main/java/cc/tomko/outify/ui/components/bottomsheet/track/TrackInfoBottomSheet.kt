@@ -199,7 +199,7 @@ fun TrackInfoBottomSheet(
                     IconButton(
                         onClick = {
                             onAddToWidget?.invoke()
-                            onDismiss
+                            onDismiss()
                         }
                     ) {
                         Icon(
@@ -338,7 +338,7 @@ fun TrackInfoBottomSheet(
                 ActionCard(
                     icon = Icons.Default.Favorite,
                     title = stringResource(R.string.like),
-                    subtitle = if (likedTrackIndex != null && likedTrackIndex >= 0) stringResource(R.string.liked_in_liked_songs) else stringResource(
+                    subtitle = if (isLiked || (likedTrackIndex != null && likedTrackIndex >= 0)) stringResource(R.string.liked_in_liked_songs) else stringResource(
                         R.string.liked_add_to_liked
                     ),
                     onClick = {

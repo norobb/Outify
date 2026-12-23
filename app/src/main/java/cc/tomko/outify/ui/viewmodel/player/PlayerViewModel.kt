@@ -75,10 +75,10 @@ class PlayerViewModel @Inject constructor(
         playbackStateHolder.state
             .map { it.currentAudio }
             .flatMapLatest { audio ->
-                if (audio == null || audio.isEpisode()) {
-                    flowOf(false)
-                } else {
-                    likedDao.observeIsTrackLiked(audio.id)
+                when {
+                    audio == null -> flowOf(false)
+                    audio.isTrack() -> likedDao.observeIsTrackLiked(audio.id)
+                    else -> likedDao.observeIsEpisodeLiked(audio.id)
                 }
             }
             .stateIn(
@@ -166,31 +166,23 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun toggleFavorite() {
-        val trackId = currentAudio.value?.id ?: return
+        val audio = currentAudio.value ?: return
         viewModelScope.launch {
-            val wasLiked = likedRepository.isLiked(trackId)
-
-            if (wasLiked) {
-                likedRepository.removeLiked(trackId)
-            } else {
-                likedRepository.addLiked(trackId)
+            suspend fun store(liked: Boolean) {
+                if (audio.isTrack()) {
+                    if (liked) likedRepository.addLiked(audio.id) else likedRepository.removeLiked(audio.id)
+                } else {
+                    if (liked) likedRepository.addLikedEpisode(audio.id) else likedRepository.removeLikedEpisode(audio.id)
+                }
             }
+            val wasLiked = if (audio.isTrack()) likedRepository.isLiked(audio.id) else likedRepository.isLikedEpisode(audio.id)
+            store(!wasLiked)
 
+            val item = arrayOf("spotify:${if (audio.isTrack()) "track" else "episode"}:${audio.id}")
             val success = withContext(Dispatchers.IO) {
-                if (wasLiked) {
-                    spClient.deleteItems(arrayOf("spotify:track:$trackId"))
-                } else {
-                    spClient.saveItems(arrayOf("spotify:track:$trackId"))
-                }
+                if (wasLiked) spClient.deleteItems(item) else spClient.saveItems(item)
             }
-
-            if (!success) {
-                if (wasLiked) {
-                    likedRepository.addLiked(trackId)
-                } else {
-                    likedRepository.removeLiked(trackId)
-                }
-            }
+            if (!success) store(wasLiked)
         }
     }
 
@@ -220,6 +212,6 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun setPlaybackSpeed(speed: Float) {
-        playbackStateHolder.setPlaybackSpeed(speed)
+        spirc.setSpeed(speed)
     }
 }

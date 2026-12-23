@@ -5,6 +5,7 @@ import cc.tomko.outify.core.model.toPlayableAudio
 import cc.tomko.outify.data.metadata.Metadata
 import cc.tomko.outify.data.repository.CollectionSessionState
 import cc.tomko.outify.playback.PlaybackStateHolder
+import cc.tomko.outify.soloist.SoloistAudio
 import cc.tomko.outify.soloist.SoloistManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,7 @@ class ConnectPlaybackMonitor @Inject constructor(
     private val commandMutex = Mutex()
     /** The sample is kept from before Connect was lost; Soloist's socket keeps it current. */
     private var held = false
+    private var soloistPosition: SoloistPosition? = null
 
     fun start(ready: StateFlow<Boolean>) {
         if (started) return
@@ -53,6 +55,8 @@ class ConnectPlaybackMonitor @Inject constructor(
         SoloistManager.onPlayback = { playing, positionMs, uri ->
             scope.launch {
                 val current = snapshot.value
+                if (positionMs != null) soloistPosition = SoloistPosition(positionMs, System.currentTimeMillis())
+                else if (playing != null || uri != null && uri != current?.uri) soloistPosition = null
                 if (held && current != null) {
                     publish(current.withSoloist(playing, positionMs, uri, System.currentTimeMillis()))
                 }
@@ -115,7 +119,19 @@ class ConnectPlaybackMonitor @Inject constructor(
         }
     }
 
-    private fun publish(next: ConnectPlayback) {
+    /** Plays Soloist's audio at [speed]. false: another device has playback. */
+    fun setSoloistSpeed(speed: Float): Boolean {
+        if (!SoloistManager.drivesLocally(snapshot.value?.target?.deviceId)) return false
+        soloistPosition = null
+        SoloistAudio.speed = speed
+        SoloistManager.command("get_state") // answers with the position to count from
+        return true
+    }
+
+    private fun publish(sample: ConnectPlayback) {
+        val speed = SoloistAudio.speed
+        val next = if (speed == 1f || !SoloistManager.isSoloistDevice(sample.target.deviceId)) sample
+        else sample.atSoloistSpeed(speed, soloistPosition, System.currentTimeMillis())
         holder.applyConnectPlayback(next)
         _snapshot.value = next
     }
@@ -143,6 +159,32 @@ class ConnectPlaybackMonitor @Inject constructor(
 
     fun capture(action: String, value: Long? = null): ConnectCommand? =
         remoteCommand(snapshot.value, action, value)
+
+    /**
+     * Replaces the queue behind [playing] and waits for the answer. Right after a load the player
+     * still builds its own queue and refuses an edit of the previous one; replacing the whole
+     * queue is safe to repeat with the next sample.
+     */
+    suspend fun replaceQueue(playing: String, uris: List<String>): Boolean {
+        repeat(5) { attempt ->
+            if (attempt > 0) delay(700)
+            val command = capture("set_queue")?.takeIf { snapshot.value?.uri == playing } ?: return@repeat
+            val sent = commandMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    try {
+                        client.sendConnectCommand(json.encodeToString(command.copy(queue = uris)))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        android.util.Log.i("ConnectPlayback", "queue refused, attempt ${attempt + 1}: ${error.message}")
+                        false
+                    }
+                }
+            }
+            if (sent) return true
+        }
+        return false
+    }
 
     /** true means queued, not confirmed. Dealer state remains authoritative. No retries. */
     fun submit(command: ConnectCommand): Boolean {
@@ -220,7 +262,7 @@ class ConnectPlaybackMonitor @Inject constructor(
     /** The native guard refused it before any request: the sample was stale (remote_playback.rs). */
     private fun refusedBeforeSending(error: Throwable): Boolean {
         val message = error.message ?: return false
-        return "Playback device changed" in message || "Track changed before seek" in message
+        return "Playback device changed" in message || "Track changed before" in message
     }
 
     /** [command] for a fresh sample, or null when it no longer applies (playback went local or away). */
@@ -230,6 +272,11 @@ class ConnectPlaybackMonitor @Inject constructor(
             json.decodeFromString<ConnectPlayback>(requireNotNull(client.getConnectPlayback()))
         }.getOrNull() ?: return null
         if (fresh.target.session != command.target.session) return null
+        if (command.action == "set_queue") return command.copy(target = fresh.target).takeIf {
+            // Only while the same song plays; its key is playback|uid|uri.
+            it.target != command.target && remoteCommand(fresh, command.action) != null
+                && fresh.uri == command.target.trackKey.substringAfterLast('|')
+        }
         val again = if (command.action == "play") {
             val play = command.play ?: return null
             (playbackLoadRoute(fresh, play) as? PlaybackRoute.Remote)?.command

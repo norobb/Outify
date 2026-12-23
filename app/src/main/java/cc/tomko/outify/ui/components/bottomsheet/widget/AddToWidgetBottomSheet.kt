@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -218,7 +219,7 @@ fun AddToWidgetBottomSheet(
                 val slotLabel = when (val slotCount = glanceWidget.uris.size) {
                     0 -> stringResource(R.string.widget_slot_empty)
                     1 -> stringResource(R.string.widget_slot_one_track)
-                    else -> stringResource(R.string.count_tracks, slotCount)
+                    else -> pluralStringResource(R.plurals.count_tracks, slotCount, slotCount)
                 }
 
                 Surface(

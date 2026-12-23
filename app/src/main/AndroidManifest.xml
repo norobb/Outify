@@ -143,29 +143,41 @@
                 <data android:host="auth_complete" />
                 <data android:host="auth_failed" />
                 <data android:host="search" />
-
-                <!-- Opening spotify URLs -->
-                <data android:scheme="spotify" />
-
-                <!-- Opening spotify URLs -->
-                <data
-                    android:host="open.spotify.com"
-                    android:scheme="https" />
             </intent-filter>
 
-            <!-- Spotify short links (e.g. Jam invitations) -->
+            <!-- spotify:track:x has no host, so it must not share a filter with hosts -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data
-                    android:host="spotify.link"
-                    android:scheme="https" />
-                <data
-                    android:host="spotify.link"
-                    android:scheme="http" />
+                <data android:scheme="spotify" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="open.spotify.com" />
+                <data android:host="play.spotify.com" />
+            </intent-filter>
+
+            <!-- Spotify short links (shared songs, Jam invitations) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="spotify.link" />
+                <data android:host="spotify.app.link" />
             </intent-filter>
 
             <intent-filter>
@@ -207,11 +219,6 @@
             android:label="@string/title_activity_home_screen"
             android:theme="@style/Theme.Material3Expressive" />
 
-        <activity
-            android:name=".ui.widgets.PlaybackWidgetConfigure"
-            android:exported="false"
-            android:theme="@style/Theme.Material3Expressive" />
-
         <receiver
             android:name=".update.UpdateReceiver"
             android:exported="false" />
@@ -226,7 +233,7 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/outify_playback_widget_info" />
         </receiver>
-            <receiver
+        <receiver
             android:name=".ui.widgets.RecommendationsWidgetReceiver"
             android:exported="true">
             <intent-filter>

@@ -27,11 +27,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import cc.tomko.outify.R
 import cc.tomko.outify.core.model.Playlist
+import cc.tomko.outify.core.model.plainDescription
 import cc.tomko.outify.data.setting.LocalUiSettings
 import cc.tomko.outify.ui.components.SmartImage
 import cc.tomko.outify.utils.SharedElementKey
@@ -198,7 +201,9 @@ fun PlaylistRow(
                 Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
-                    text = playlist.attributes.description.ifEmpty { "Playlist · ${playlist.contents.size} tracks" },
+                    text = remember(playlist) { playlist.attributes.plainDescription }.ifEmpty {
+                        pluralStringResource(R.plurals.playlist_row_tracks, playlist.contents.size, playlist.contents.size)
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,

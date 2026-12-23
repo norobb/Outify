@@ -33,6 +33,19 @@ class SearchRankerTest {
     }
 
     @Test
+    fun artistAndTitleTogetherMatchInAnyOrder() {
+        val hello = SearchRanker.Candidate("hello", "Hello", listOf("x"), listOf("Adele"))
+        assertEquals(3, SearchRanker.match(hello, "adele hello"))
+        assertEquals(3, SearchRanker.match(hello, "hello adele"))
+        assertEquals(1, SearchRanker.match(
+            SearchRanker.Candidate("b", "Bohemian Rhapsody", listOf("q"), listOf("Queen")), "bohemian queen"
+        ))
+        // The artist's name alone says nothing about a song.
+        assertEquals(0, SearchRanker.match(hello, "adele"))
+        assertEquals(0, SearchRanker.match(hello, "adele skyfall"))
+    }
+
+    @Test
     fun podcastIntentSearchesShowsWithCleanedQuery() {
         assertEquals("show,episode" to "Hotel Matze", SearchIntent.detect("Hotel Matze Podcast"))
         assertEquals("track,artist,album,playlist" to "Halo", SearchIntent.detect("Halo"))

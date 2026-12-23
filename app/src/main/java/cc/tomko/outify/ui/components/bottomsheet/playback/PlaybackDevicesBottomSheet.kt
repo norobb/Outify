@@ -57,7 +57,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.tomko.outify.R
@@ -126,7 +129,7 @@ fun PlaybackDevicesBottomSheet(
                     )
 
                     Text(
-                        text = stringResource(R.string.count_devices, devices.size),
+                        text = pluralStringResource(R.plurals.count_devices, devices.size, devices.size),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -185,11 +188,13 @@ fun PlaybackDevicesBottomSheet(
                         LaunchedEffect(remote.volume, dragging) {
                             if (!dragging) volume = remote.volume!!.toFloat()
                         }
+                        val volumeLabel = stringResource(R.string.devices_remote_volume, remote.deviceName)
                         Text(
-                            stringResource(R.string.devices_remote_volume, remote.deviceName),
+                            volumeLabel,
                             style = MaterialTheme.typography.labelLarge
                         )
                         Slider(
+                            modifier = Modifier.semantics { contentDescription = volumeLabel },
                             value = volume, valueRange = 0f..65535f,
                             onValueChange = { dragging = true; volume = it },
                             onValueChangeFinished = {

@@ -88,6 +88,10 @@ data class BackupPreferences(
     val lastPositionMs: String? = null,
     val audioDramaProgressJson: String? = null,
     val audioDramaOverridesJson: String? = null,
+    val smartTransfer: Boolean? = null,
+    val autoplay: Boolean? = null,
+    val smartShuffle: Boolean? = null,
+    val lyricsSource: String? = null,
 )
 
 @Singleton
@@ -150,6 +154,10 @@ class BackupRepository @Inject constructor(
                 lastPositionMs = prefs[SettingsRepository.Keys.Playback.LAST_POSITION_MS],
                 audioDramaProgressJson = prefs[SettingsRepository.Keys.AudioDrama.PROGRESS],
                 audioDramaOverridesJson = prefs[SettingsRepository.Keys.AudioDrama.OVERRIDES],
+                smartTransfer = prefs[SettingsRepository.Keys.SMART_TRANSFER],
+                autoplay = prefs[SettingsRepository.Keys.AUTOPLAY],
+                smartShuffle = prefs[SettingsRepository.Keys.SMART_SHUFFLE],
+                lyricsSource = prefs[SettingsRepository.Keys.Lyrics.SOURCE],
             )
         )
 
@@ -266,6 +274,10 @@ class BackupRepository @Inject constructor(
             }
             prefs.audioDramaProgressJson?.let { data[SettingsRepository.Keys.AudioDrama.PROGRESS] = it }
             prefs.audioDramaOverridesJson?.let { data[SettingsRepository.Keys.AudioDrama.OVERRIDES] = it }
+            prefs.smartTransfer?.let { data[SettingsRepository.Keys.SMART_TRANSFER] = it }
+            prefs.autoplay?.let { data[SettingsRepository.Keys.AUTOPLAY] = it }
+            prefs.smartShuffle?.let { data[SettingsRepository.Keys.SMART_SHUFFLE] = it }
+            prefs.lyricsSource?.let { data[SettingsRepository.Keys.Lyrics.SOURCE] = it }
         }
     }
 }

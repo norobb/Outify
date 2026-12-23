@@ -8,7 +8,6 @@ import cc.tomko.outify.data.queue.SavedQueue
 import cc.tomko.outify.data.repository.SavedQueueRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -64,22 +63,14 @@ class MultiQueueViewModel @Inject constructor(
     /**
      * Restore a saved queue into spirc.
      *
-     * Loads the track at [SavedQueue.currentIndex] as the playing track,
-     * then enqueues every track after it via addToQueue.
-     *
-     * Tracks before currentIndex are not restorable — librespot-rust's
-     * previous-list is internal state that cannot be injected from outside.
+     * Plays the track at [SavedQueue.currentIndex] with every track after it as the queue.
+     * Tracks before it are not restorable: no player takes a history from outside.
      */
     fun activateQueue(id: String) {
         val queue = repository.getQueue(id) ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val uris = queue.trackUris
-            if (uris.isEmpty()) return@launch
-
-            spirc.setQueue(uris.toTypedArray())
-
-            delay(300L)
-            repository.setActiveQueueId(id)
+            // Loading clears the active queue, so it is marked afterwards.
+            if (spirc.playList(queue.trackUris, queue.currentIndex)) repository.setActiveQueueId(id)
         }
     }
 

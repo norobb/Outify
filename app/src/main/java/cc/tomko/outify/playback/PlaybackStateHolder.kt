@@ -420,10 +420,6 @@ class PlaybackStateHolder @Inject constructor() {
         }
     }
 
-    fun setPlaybackSpeed(speed: Float) {
-        updateLocal { it.copy(playbackSpeed = speed) }
-    }
-
     fun setBuffering(buffering: Boolean) {
         lastBufferEventAtMs = System.currentTimeMillis()
         updateLocal { current ->

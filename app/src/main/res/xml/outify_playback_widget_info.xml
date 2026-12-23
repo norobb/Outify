@@ -10,6 +10,4 @@
     android:description="@string/outify_playback_widget_description"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen"
-    android:configure="cc.tomko.outify.ui.widgets.PlaybackWidgetConfigure"
-    android:widgetFeatures="reconfigurable|configuration_optional"></appwidget-provider>
+    android:widgetCategory="home_screen" />

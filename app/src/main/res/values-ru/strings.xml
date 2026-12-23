@@ -14,6 +14,7 @@
     <string name="repeat_mode_one">Повторить один трек</string>
     <string name="repeat_mode_off">Без повтора</string>
     <string name="like">Нравится</string>
+    <string name="unlike">Больше не нравится</string>
     <string name="outify_playback_widget_description">Быстрый способ воспроизводить любимые треки</string>
     <string name="homescreen_most_listened_disclaimer">Обратите внимание, что эти данные получены из Spotify. Outify не отслеживает ваших любимых исполнителей и треки, поэтому эти данные получены из официальных приложений Spotify.</string>
     <string name="welcome_back">С возвращением,\n%1$s!</string>

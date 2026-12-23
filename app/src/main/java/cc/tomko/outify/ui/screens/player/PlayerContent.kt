@@ -1022,7 +1022,7 @@ private fun AudioMetadataSection(
             canScroll = isPlaying,
         ) {
             Text(
-                text = audio?.displayName() ?: "Not playing",
+                text = audio?.displayName() ?: stringResource(R.string.player_not_playing),
                 style = titleStyle,
                 maxLines = 1,
                 softWrap = false,

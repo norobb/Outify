@@ -50,7 +50,11 @@ class MainViewModel @Inject constructor(
     private val spClient: SpClient,
     private val likedRepository: LikedRepository,
     private val json: Json,
+    private val metadata: cc.tomko.outify.data.metadata.Metadata,
 ) : AndroidViewModel(application) {
+    /** A link can start the app; its page would load before there is a connection. */
+    suspend fun awaitConnection() { spirc.awaitUsable(10_000) }
+
     val swipeSettings: Flow<List<GestureSetting>> =
         settingsRepository.interfaceSettings.map { it.gestureSettings }
 
@@ -108,27 +112,30 @@ class MainViewModel @Inject constructor(
             initialValue = null
         )
 
-    fun addToQueue(uri: String) {
-        spirc.addToQueue(uri)
-        val message = getApplication<Application>().getString(R.string.toast_added_to_queue)
-        InAppNotificationController.show(
-            message,
-            { Icon(Icons.Default.Queue, contentDescription = message) },
-            1000L
-        )
+    fun addToQueue(uri: String) = changeQueue(uri, R.string.toast_added_to_queue) { spirc.addToQueue(it) }
+
+    fun playNext(uri: String) = changeQueue(uri, R.string.toast_inserted_to_queue) { spirc.playNext(it) }
+
+    private fun changeQueue(uri: String, success: Int, change: suspend (List<String>) -> Boolean) {
+        viewModelScope.launch {
+            val done = withContext(Dispatchers.IO) { runCatching { change(playableIn(uri)) }.getOrDefault(false) }
+            val message = getApplication<Application>().getString(if (done) success else R.string.toast_queue_failed)
+            InAppNotificationController.show(
+                message,
+                { Icon(Icons.Default.Queue, contentDescription = message) },
+                if (done) 1000L else 2000L
+            )
+        }
     }
 
-    fun playNext(uri: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            spirc.playNext(uri)
-        }
-        val message = getApplication<Application>().getString(R.string.toast_inserted_to_queue)
-        InAppNotificationController.show(
-            message,
-            { Icon(Icons.Default.Queue, contentDescription = message) },
-            1000L
-        )
-    }
+    /** The queue takes single songs: a playlist or artist is unfolded into its own. */
+    private suspend fun playableIn(uri: String): List<String> = when {
+        ":playlist:" in uri -> metadata.getPlaylistMetadata(uri, true)?.contents.orEmpty().map { it.uri }
+        ":artist:" in uri -> metadata.getArtistMetadata(uri)?.tracks.orEmpty()
+        ":album:" in uri -> metadata.getAlbumMetadata(uri)?.tracks.orEmpty()
+        else -> listOf(uri)
+        // shortcut: the first 100, what the queue shows; page them in if someone queues longer lists.
+    }.filter { it.startsWith("spotify:track:") || it.startsWith("spotify:episode:") }.take(100)
 
     fun startRadio(track: Track) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -162,25 +169,25 @@ class MainViewModel @Inject constructor(
         GlobalPopupController.show(PopupSpec.AddToPlaylist(tracks))
     }
 
+    fun observeIsPlaylistLiked(uri: String) = metadata.observeIsPlaylistLiked(uri)
+
     fun favorite(rawUri: String) {
         viewModelScope.launch {
             val uri = OutifyUri.fromUriString(rawUri)
             val id = uri.id
-            val isTrack = uri.isTrack
-
-            val wasLiked = if (isTrack) {
-                likedRepository.isLiked(id)
-            } else {
-                likedRepository.isLikedEpisode(id)
+            val wasLiked = when {
+                uri.isTrack -> likedRepository.isLiked(id)
+                uri.isPlaylist -> metadata.isLikedPlaylist(rawUri)
+                else -> likedRepository.isLikedEpisode(id)
             }
-
-            if (wasLiked) {
-                if (isTrack) likedRepository.removeLiked(id) else likedRepository.removeLikedEpisode(
-                    id
-                )
-            } else {
-                if (isTrack) likedRepository.addLiked(id) else likedRepository.addLikedEpisode(id)
+            suspend fun store(liked: Boolean) {
+                when {
+                    uri.isTrack -> if (liked) likedRepository.addLiked(id) else likedRepository.removeLiked(id)
+                    uri.isPlaylist -> if (liked) metadata.addLikedPlaylist(rawUri) else metadata.removeLikedPlaylist(rawUri)
+                    else -> if (liked) likedRepository.addLikedEpisode(id) else likedRepository.removeLikedEpisode(id)
+                }
             }
+            store(!wasLiked)
 
             val success = withContext(Dispatchers.IO) {
                 if (wasLiked) {
@@ -191,15 +198,7 @@ class MainViewModel @Inject constructor(
             }
 
             if (!success) {
-                if (wasLiked) {
-                    if (isTrack) likedRepository.addLiked(id) else likedRepository.addLikedEpisode(
-                        id
-                    )
-                } else {
-                    if (isTrack) likedRepository.removeLiked(id) else likedRepository.removeLikedEpisode(
-                        id
-                    )
-                }
+                store(wasLiked)
                 InAppNotificationController.show(
                     "Failed to update favorite",
                     durationMillis = 2000L

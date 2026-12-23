@@ -71,6 +71,7 @@ pub extern "system" fn Java_cc_tomko_outify_LibrespotFfi_libInit(
     mut env: JNIEnv,
     _class: JClass,
     context: JObject,
+    verbose: jni::sys::jboolean,
 ) {
     let jvm = env.get_java_vm().unwrap();
 
@@ -96,7 +97,7 @@ pub extern "system" fn Java_cc_tomko_outify_LibrespotFfi_libInit(
     });
 
     // Initialize logger
-    crate::jni_utils::logger::AndroidLogger::init(jvm, log::LevelFilter::Debug).unwrap();
+    crate::jni_utils::logger::AndroidLogger::init(jvm, verbose != 0).unwrap();
 
     // Start the single JNI callback dispatcher thread
     crate::jni_utils::jni_bridge::start_dispatcher();

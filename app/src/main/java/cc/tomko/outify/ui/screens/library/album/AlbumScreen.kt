@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,8 +67,8 @@ import cc.tomko.outify.core.model.toSpotifyUri
 import cc.tomko.outify.fabBottomPadding
 import cc.tomko.outify.ui.components.AlbumDetailSkeleton
 import cc.tomko.outify.ui.components.ArtworkBackground
-import cc.tomko.outify.ui.components.AutoScrollingText
 import cc.tomko.outify.ui.components.CollapsingHeader
+import cc.tomko.outify.ui.components.CollapsingHeaderTitle
 import cc.tomko.outify.ui.components.ErrorScreen
 import cc.tomko.outify.ui.components.rememberCollapsingHeaderState
 import cc.tomko.outify.ui.components.rows.SwipeableTrackRowConfigured
@@ -248,15 +249,12 @@ fun SharedTransitionScope.AlbumDetailScreen(
                         )
                     },
                     titleContent = {
-                        AutoScrollingText(
-                            text = album.name,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            gradientEdgeColor = MaterialTheme.colorScheme.surface,
-                        )
+                        CollapsingHeaderTitle(album.name, collapsingState.collapseFraction)
 
                         Text(
-                            text = stringResource(
-                                R.string.album_song_count,
+                            text = pluralStringResource(
+                                R.plurals.album_song_count,
+                                tracks.size,
                                 album.artists.joinToString { it.name },
                                 tracks.size
                             ),

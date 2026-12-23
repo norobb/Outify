@@ -322,14 +322,14 @@ fun MiniPlayer(
                             if (isPlaying) {
                                 Icon(
                                     imageVector = Icons.Default.Pause,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.common_pause),
                                     modifier = Modifier.size(20.dp),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(R.string.common_play),
                                     modifier = Modifier.size(20.dp),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )

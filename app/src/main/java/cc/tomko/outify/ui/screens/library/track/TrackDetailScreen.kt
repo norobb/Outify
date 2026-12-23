@@ -70,6 +70,7 @@ import cc.tomko.outify.core.model.toSpotifyUri
 import cc.tomko.outify.fabBottomPadding
 import cc.tomko.outify.ui.components.ArtworkBackground
 import cc.tomko.outify.ui.components.CollapsingHeader
+import cc.tomko.outify.ui.components.CollapsingHeaderTitle
 import cc.tomko.outify.ui.components.ErrorScreen
 import cc.tomko.outify.ui.components.SmartImage
 import cc.tomko.outify.ui.components.TrackDetailSkeleton
@@ -241,13 +242,7 @@ fun SharedTransitionScope.TrackDetailScreen(
                         )
                     },
                     titleContent = {
-                        Text(
-                            text = track.name,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        CollapsingHeaderTitle(track.name, collapsingState.collapseFraction)
 
                         Text(
                             text = buildString {

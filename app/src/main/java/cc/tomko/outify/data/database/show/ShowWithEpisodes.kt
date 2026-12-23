@@ -28,10 +28,14 @@ data class ShowWithEpisodes(
             entityColumn = "episodeId"
         )
     )
+    /** Only those whose metadata is stored. */
     val episodes: List<EpisodeEntity>,
+    @Relation(parentColumn = "showId", entityColumn = "showId")
+    val allEpisodes: List<ShowEpisodeCrossRef>,
 )
 
-fun ShowWithEpisodes.toDomain(): Show {
+/** [storedOnly]: just the episodes that can be shown without a connection. */
+fun ShowWithEpisodes.toDomain(storedOnly: Boolean = false): Show {
     val covers = listOfNotNull(
         show.smallCoverUri?.takeIf { it.isNotBlank() }?.let {
             Cover(
@@ -72,7 +76,8 @@ fun ShowWithEpisodes.toDomain(): Show {
         language = show.language,
         isExplicit = show.isExplicit,
         covers = covers,
-        episodes = episodes.map { it.uri },
+        episodes = if (storedOnly) episodes.map { it.uri }
+        else allEpisodes.sortedBy { it.position }.map { "spotify:episode:${it.episodeId}" },
         keywords = keywords,
         mediaType = try {
             ShowMediaType.valueOf(show.mediaType)

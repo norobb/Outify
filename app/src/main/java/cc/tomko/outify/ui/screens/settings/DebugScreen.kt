@@ -68,6 +68,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -78,6 +79,7 @@ import cc.tomko.outify.R
 import cc.tomko.outify.ScreenBottomPadding
 import cc.tomko.outify.data.repository.SettingsRepository
 import cc.tomko.outify.data.setting.LocalUiSettings
+import cc.tomko.outify.debug.DebugTools
 import cc.tomko.outify.playback.PlaybackSource
 import cc.tomko.outify.ui.viewmodel.settings.DebugViewModel
 import kotlinx.coroutines.launch
@@ -419,6 +421,12 @@ fun DebugScreen(
                     }
                 },
                 actions = {
+                    if (DebugTools.AVAILABLE) {
+                        val context = LocalContext.current
+                        IconButton(onClick = { DebugTools.shareLogs(context) }) {
+                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.debug_share_logs))
+                        }
+                    }
                     IconButton(
                         onClick = {
                             copy(sections.joinToString("\n\n") { it.toCopyText(includeSensitive) })

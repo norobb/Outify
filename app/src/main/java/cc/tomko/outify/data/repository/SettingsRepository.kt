@@ -178,17 +178,19 @@ class SettingsRepository @Inject constructor(
         )
     }
 
+    /** A value from a newer or edited backup must not crash the app. */
+    private fun bitrateOf(prefs: Preferences): Bitrate =
+        Bitrate.entries.firstOrNull { it.name == prefs[Keys.BITRATE] } ?: PlaybackSettings.Default.bitrate
+
     val playbackSettings: Flow<PlaybackSettings> = dataStore.data.map { prefs ->
         val default = PlaybackSettings.Default
-        val bitrate = prefs[Keys.BITRATE] ?: default.bitrate.name
-
         PlaybackSettings(
             gapless = prefs[Keys.GAPLESS] ?: default.gapless,
             normalizeAudio = prefs[Keys.NORMALIZE_AUDIO] ?: default.normalizeAudio,
             keepalive = prefs[Keys.KEEPALIVE] ?: default.keepalive,
             autoTransfer = prefs[Keys.AUTO_TRANSFER] ?: default.autoTransfer,
             smartTransfer = prefs[Keys.SMART_TRANSFER] ?: default.smartTransfer,
-            bitrate = Bitrate.valueOf(bitrate),
+            bitrate = bitrateOf(prefs),
             crossfadeMillis = prefs[Keys.CROSSFADE_MILLIS] ?: default.crossfadeMillis,
             deviceName = prefs[Keys.DEVICE_NAME] ?: default.deviceName,
 
@@ -256,15 +258,15 @@ class SettingsRepository @Inject constructor(
         }
 
     val gaplessPlayback = dataStore.data.map {
-        it[Keys.GAPLESS] ?: true
+        it[Keys.GAPLESS] ?: PlaybackSettings.Default.gapless
     }
 
     val normalizePlayback = dataStore.data.map {
-        it[Keys.NORMALIZE_AUDIO] ?: false
+        it[Keys.NORMALIZE_AUDIO] ?: PlaybackSettings.Default.normalizeAudio
     }
 
     val keepalive = dataStore.data.map {
-        it[Keys.KEEPALIVE] ?: false
+        it[Keys.KEEPALIVE] ?: PlaybackSettings.Default.keepalive
     }
 
     val autoTransfer = dataStore.data.map {
@@ -275,17 +277,14 @@ class SettingsRepository @Inject constructor(
         it[Keys.SMART_TRANSFER] ?: PlaybackSettings.Default.smartTransfer
     }
 
-    val bitrate = dataStore.data.map {
-        val bitrate = it[Keys.BITRATE] ?: Bitrate.KBPS320.name
-        Bitrate.valueOf(bitrate)
-    }
+    val bitrate = dataStore.data.map { bitrateOf(it) }
 
     val crossfadeMillis = dataStore.data.map {
-        it[Keys.CROSSFADE_MILLIS] ?: 2_000
+        it[Keys.CROSSFADE_MILLIS] ?: PlaybackSettings.Default.crossfadeMillis
     }
 
     val deviceName = dataStore.data.map {
-        it[Keys.DEVICE_NAME] ?: "Outify"
+        it[Keys.DEVICE_NAME] ?: PlaybackSettings.Default.deviceName
     }
 
     val showLyricsByDefault = dataStore.data.map {
@@ -509,6 +508,11 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /** Everything in the store by key name, for the debug log. */
+    val rawPreferences: Flow<Map<String, Any>> = dataStore.data.map { prefs ->
+        prefs.asMap().mapKeys { it.key.name }
+    }
+
     val folders: Flow<List<PlaylistFolder>> = dataStore.data.map { prefs ->
         decodeFolders(prefs[Keys.Folders.FOLDERS])
     }
@@ -521,7 +525,10 @@ class SettingsRepository @Inject constructor(
     private fun decodeFolders(serialized: String?): List<PlaylistFolder> {
         if (serialized.isNullOrBlank()) return emptyList()
         return try {
-            json.decodeFromString(serialized)
+            // Folders from older versions hold spotify:user:x:playlist:id
+            json.decodeFromString<List<PlaylistFolder>>(serialized).map { folder ->
+                folder.copy(playlistIds = folder.playlistIds.map { "spotify:playlist:" + it.substringAfterLast(":") }.distinct())
+            }
         } catch (e: Exception) {
             emptyList()
         }
@@ -660,13 +667,13 @@ data class InterfaceSettings(
 )
 
 data class PlaybackSettings(
-    val gapless: Boolean = false,
+    val gapless: Boolean = true,
     val normalizeAudio: Boolean = false,
     val keepalive: Boolean = true,
     val autoTransfer: Boolean = true,
     val smartTransfer: Boolean = true,
     val bitrate: Bitrate = Bitrate.KBPS320,
-    val crossfadeMillis: Int = 5_000,
+    val crossfadeMillis: Int = 2_000,
     val deviceName: String = "Outify",
 
     val forwardMilliseconds: Long = 15_000

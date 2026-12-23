@@ -463,13 +463,8 @@ class Player @Inject constructor(
     }
 
     fun setSpeed(speed: Float) {
-        if (stateHolder.offlineActive) {
-            spirc.offline.setSpeed(speed)
-            return
-        }
-        if (!stateHolder.localPlaybackAllowed) return
         scope.launch {
-            stateHolder.setSpeed(speed)
+            spirc.setSpeed(speed)
             invalidateState()
         }
     }

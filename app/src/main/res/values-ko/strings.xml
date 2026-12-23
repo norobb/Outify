@@ -14,6 +14,7 @@
     <string name="repeat_mode_one">한 곡 재생</string>
     <string name="repeat_mode_off">반복 안 함</string>
     <string name="like">좋아요</string>
+    <string name="unlike">좋아요 취소</string>
     <string name="outify_playback_widget_description">내가 좋아하는 곡을 빠르게 재생하는 방법</string>
     <string name="homescreen_most_listened_disclaimer">이 데이터는 Spotify에서 가져온 것입니다. Outify는 회원님의 인기 아티스트나 곡을 추적하지 않으며, 이 데이터는 공식 Spotify 앱에서 가져온 정보입니다.</string>
     <string name="welcome_back">다시 오신 것을 환영합니다,\n%1$s님!</string>
@@ -151,8 +152,8 @@
     <string name="player_previous_tracks">이전 곡</string>
     <string name="player_loading_queue">대기열 불러오는 중…</string>
     <string name="player_queue_empty">대기열이 비어 있음</string>
-    <string name="player_ff">15초 앞으로</string>
-    <string name="player_fr">15초 뒤로</string>
+    <string name="player_ff">앞으로 건너뛰기</string>
+    <string name="player_fr">뒤로 건너뛰기</string>
     <string name="player_play_not_available">재생할 수 없음</string>
     <string name="player_unknown_source">알 수 없는 소스</string>
     <string name="player_playback_error">플레이어: %1$s (%2$d): %3$s</string>
@@ -163,22 +164,52 @@
     <string name="queue_activate">활성화된 대기열</string>
     <string name="queue_name">대기열 이름</string>
     <string name="queue_no_saved">저장된 대기열 없음</string>
-    <string name="queue_tracks_created">%1$d 곡 · %2$s</string>
-    <string name="queue_tracks_selected">%1$d곡 선택됨</string>
+    <plurals name="queue_tracks_created">
+        <item quantity="other">%1$d 곡 · %2$s</item>
+    </plurals>
+    <plurals name="queue_tracks_selected">
+        <item quantity="other">%1$d곡 선택됨</item>
+    </plurals>
     <string name="queue_your_playlists">내 플레이리스트</string>
-    <string name="count_tracks">%1$d 곡</string>
-    <string name="count_songs">%1$d 곡</string>
-    <string name="count_songs_bullet">• %1$d곡</string>
-    <string name="count_liked_songs_bullet">• 좋아요 표시한 곡 %1$d</string>
-    <string name="count_devices">기기 %1$d</string>
-    <string name="count_followers">팔로워 %1$d명</string>
-    <string name="count_playlists">플레이리스트 %1$d개</string>
-    <string name="account_song_count">계정 • %1$d곡</string>
-    <string name="account_playlist_count">계정 • %1$d곡</string>
-    <string name="artist_liked_song_count">아티스트 • 좋아요 표시한 %1$d곡</string>
-    <string name="liked_you_count">좋아요 표시한 곡이 %1$d곡 있습니다</string>
-    <string name="album_song_count">%1$s • %2$d 곡</string>
-    <string name="show_episode_count">%1$s • %2$d 에피소드</string>
+    <plurals name="count_tracks">
+        <item quantity="other">%1$d 곡</item>
+    </plurals>
+    <plurals name="count_songs">
+        <item quantity="other">%1$d 곡</item>
+    </plurals>
+    <plurals name="count_songs_bullet">
+        <item quantity="other">• %1$d곡</item>
+    </plurals>
+    <plurals name="count_liked_songs_bullet">
+        <item quantity="other">• 좋아요 표시한 곡 %1$d</item>
+    </plurals>
+    <plurals name="count_devices">
+        <item quantity="other">기기 %1$d</item>
+    </plurals>
+    <plurals name="count_followers">
+        <item quantity="other">팔로워 %1$d명</item>
+    </plurals>
+    <plurals name="count_playlists">
+        <item quantity="other">플레이리스트 %1$d개</item>
+    </plurals>
+    <plurals name="account_song_count">
+        <item quantity="other">계정 • %1$d곡</item>
+    </plurals>
+    <plurals name="account_playlist_count">
+        <item quantity="other">계정 • %1$d곡</item>
+    </plurals>
+    <plurals name="artist_liked_song_count">
+        <item quantity="other">아티스트 • 좋아요 표시한 %1$d곡</item>
+    </plurals>
+    <plurals name="liked_you_count">
+        <item quantity="other">좋아요 표시한 곡이 %1$d곡 있습니다</item>
+    </plurals>
+    <plurals name="album_song_count">
+        <item quantity="other">%1$s • %2$d 곡</item>
+    </plurals>
+    <plurals name="show_episode_count">
+        <item quantity="other">%1$s • %2$d 에피소드</item>
+    </plurals>
     <string name="title_with_app">%1$s - Outify</string>
     <string name="playlist_number">Playlist %1$d</string>
     <string name="liked_position">위치 #%1$d</string>
@@ -529,9 +560,15 @@
     <string name="search_library_albums">앨범 검색...</string>
     <string name="search_library_shows">팟캐스트 검색...</string>
     <string name="search_library_episodes">에피소드 검색...</string>
-    <string name="account_album_count">계정 • 앨범 %1$d개</string>
-    <string name="account_show_count">계정 • 팟캐스트 %1$d개</string>
-    <string name="account_episode_count">계정 • 에피소드 %1$d개</string>
+    <plurals name="account_album_count">
+        <item quantity="other">계정 • 앨범 %1$d개</item>
+    </plurals>
+    <plurals name="account_show_count">
+        <item quantity="other">계정 • 팟캐스트 %1$d개</item>
+    </plurals>
+    <plurals name="account_episode_count">
+        <item quantity="other">계정 • 에피소드 %1$d개</item>
+    </plurals>
     <string name="widget_slot_one_track">1 곡</string>
     <string name="time_just_now">방금</string>
     <string name="time_minutes_ago">%1$d분 전</string>
@@ -568,4 +605,10 @@
     <string name="search_type_query_select_filters">검색어를 입력하고 필터를 선택하세요</string>
     <string name="search_spotify">Spotify 검색</string>
     <string name="common_back">뒤로가기</string>
+    <string name="playlist_public_on">프로필에 표시됨</string>
+    <string name="playlist_public_off">프로필에 표시되지 않음</string>
+    <string name="toast_added_to_playlist">%1$s에 추가됨</string>
+    <string name="toast_removed_from_playlist">%1$s에서 삭제됨</string>
+    <string name="toast_playlist_failed">%1$s을(를) 변경할 수 없음</string>
+    <string name="debug_share_logs">로그 파일 공유</string>
 </resources>

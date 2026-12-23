@@ -246,11 +246,25 @@ class OfflineManager @Inject constructor(
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
         runCatching {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                // Data saver and background limits cut the app off while the network itself is up.
+                private var blocked = false
+                private var seen = NetworkState(online = false, unmetered = false)
+
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    val new = NetworkState(
+                    seen = NetworkState(
                         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
                         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
                     )
+                    update()
+                }
+
+                override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+                    this.blocked = blocked
+                    update()
+                }
+
+                private fun update() {
+                    val new = seen.copy(online = seen.online && !blocked)
                     if (new != _network.value) {
                         _network.value = new
                         kick()

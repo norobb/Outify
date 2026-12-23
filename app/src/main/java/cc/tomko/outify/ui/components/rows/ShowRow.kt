@@ -168,11 +168,12 @@ fun ShowRow(
 
                     val episodeCount = show.episodes.size
                     Text(
-                        text = pluralStringResource(
+                        // Android trims the space a resource would need in front of the dot.
+                        text = " " + pluralStringResource(
                             R.plurals.show_episode_count_plural,
                             episodeCount,
                             episodeCount
-                        ),
+                        ).trimStart(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,

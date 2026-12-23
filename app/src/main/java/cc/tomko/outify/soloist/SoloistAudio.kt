@@ -9,6 +9,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.PlaybackParams
 import android.system.Os
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -40,6 +41,7 @@ import kotlin.concurrent.thread
 object SoloistAudio {
     private const val TAG = "SoloistAudio"
     private const val DUCK_VOLUME = 0.2f
+    private const val MAX_SPEED = 4f
 
     @Volatile
     private var reader: Thread? = null
@@ -51,6 +53,14 @@ object SoloistAudio {
     private var encoding = AudioFormat.ENCODING_PCM_16BIT
     private var rate = 0
     private var channels = 0
+
+    /** Played faster or slower at the same pitch. Soloist follows, since this end paces it. */
+    @Volatile
+    var speed = 1f
+        set(value) {
+            field = value
+            track?.let(::applySpeed)
+        }
 
     @Volatile private var playing = false
     @Volatile private var hasFocus = false
@@ -214,15 +224,25 @@ object SoloistAudio {
             .setAudioFormat(
                 AudioFormat.Builder().setSampleRate(newRate).setChannelMask(mask).setEncoding(enc).build()
             )
-            // Small buffer: little latency between Soloist and what is heard.
-            .setBufferSizeInBytes(min * 2)
+            // Room for the highest speed; applySpeed keeps what is used of it small.
+            .setBufferSizeInBytes(min * 2 * MAX_SPEED.toInt())
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
             .also {
                 if (ducked) it.setVolume(DUCK_VOLUME)
+                applySpeed(it)
                 it.play()
             }
         Log.i(TAG, "audio $newRate Hz, $newChannels ch, ${if (enc == AudioFormat.ENCODING_PCM_FLOAT) "float" else "s16"}")
+    }
+
+    private fun applySpeed(out: AudioTrack) {
+        val now = speed.coerceIn(0.25f, MAX_SPEED)
+        runCatching {
+            // Small buffer: little latency between Soloist and what is heard.
+            out.bufferSizeInFrames = (out.bufferCapacityInFrames / MAX_SPEED * now.coerceAtLeast(1f)).toInt()
+            if (out.playbackParams.speed != now) out.playbackParams = PlaybackParams().setSpeed(now).setPitch(1f)
+        }.onFailure { Log.w(TAG, "speed $now not set: $it") }
     }
 
     private fun write(data: ByteArray, length: Int) {

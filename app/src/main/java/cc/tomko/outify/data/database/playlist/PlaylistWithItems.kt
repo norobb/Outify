@@ -31,7 +31,7 @@ fun PlaylistWithItems.toDomain(): Playlist {
 
     return Playlist(
         id = playlist.id,
-        uri = playlist.uri,
+        uri = "spotify:playlist:${playlist.id}", // rows from older versions hold the long form
         ownerUsername = playlist.ownerUsername,
         revision = playlist.revision,
         length = orderedItems.size,

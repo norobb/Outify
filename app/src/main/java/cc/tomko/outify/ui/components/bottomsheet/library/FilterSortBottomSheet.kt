@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterAlt
@@ -21,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.tomko.outify.R
@@ -98,12 +101,17 @@ fun FilterSortBottomSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 8.dp),
+                            .selectable(
+                                selected = explicitFilter == option,
+                                role = Role.RadioButton,
+                                onClick = { onExplicitFilterChange(option) },
+                            )
+                            .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = explicitFilter == option,
-                            onClick = { onExplicitFilterChange(option) }
+                            onClick = null
                         )
                         Text(
                             text = label,
@@ -159,12 +167,17 @@ fun FilterSortBottomSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 12.dp),
+                            .selectable(
+                                selected = sortBy == option,
+                                role = Role.RadioButton,
+                                onClick = { onSortByChange(option) },
+                            )
+                            .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = sortBy == option,
-                            onClick = { onSortByChange(option) }
+                            onClick = null
                         )
                         Text(
                             text = label,
@@ -179,7 +192,12 @@ fun FilterSortBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .toggleable(
+                        value = sortAscending,
+                        role = Role.Switch,
+                        onValueChange = onSortAscendingChange,
+                    )
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -191,7 +209,7 @@ fun FilterSortBottomSheet(
                 )
                 Switch(
                     checked = sortAscending,
-                    onCheckedChange = onSortAscendingChange
+                    onCheckedChange = null
                 )
             }
 

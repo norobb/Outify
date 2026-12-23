@@ -4,8 +4,11 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cc.tomko.outify.core.SpClient
+import cc.tomko.outify.core.model.PlaylistCapabilities
+import cc.tomko.outify.data.database.Converters
 import cc.tomko.outify.data.dao.PlaylistDao
 import cc.tomko.outify.data.database.PlaylistEntity
+import cc.tomko.outify.data.metadata.Metadata
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -18,6 +21,7 @@ import javax.inject.Inject
 class CreatePlaylistViewModel @Inject constructor(
     private val spClient: SpClient,
     private val playlistDao: PlaylistDao,
+    private val metadata: Metadata,
 ) : ViewModel() {
 
     private val _result = MutableSharedFlow<Result<String>>(extraBufferCapacity = 1)
@@ -33,7 +37,7 @@ class CreatePlaylistViewModel @Inject constructor(
             try {
                 val playlistId = withContext(Dispatchers.IO) {
                     spClient.createPlaylist(name, description ?: "", isPublic, isCollaborative)
-                } ?: return@launch
+                } ?: error("Failed to create playlist")
 
                 playlistDao.upsertPlaylist(
                     PlaylistEntity(
@@ -47,13 +51,31 @@ class CreatePlaylistViewModel @Inject constructor(
                         isCollaborative = isCollaborative,
                         isDeletedByOwner = false,
                         timestamp = System.currentTimeMillis(),
+                        // Our own playlist: without this "Add to playlist" would not offer it yet
+                        capabilitiesJson = Converters.json.encodeToString(
+                            PlaylistCapabilities(
+                                canView = true,
+                                canAdministratePermissions = true,
+                                canEditMetadata = true,
+                                canEditItems = true,
+                                canCancelMembership = true,
+                            )
+                        ),
                     )
                 )
+                metadata.addLikedPlaylist("spotify:playlist:$playlistId")
                 _result.tryEmit(Result.success(playlistId))
             } catch (e: Exception) {
                 _result.tryEmit(Result.failure(e))
             }
         }
+    }
+
+    /** Whether the playlist is public now, null (and an error message) when that cannot be read. */
+    suspend fun isPublic(playlistId: String): Boolean? = withContext(Dispatchers.IO) {
+        runCatching { spClient.isPlaylistPublic(playlistId) }
+            .onFailure { _result.tryEmit(Result.failure(it)) }
+            .getOrNull()
     }
 
     fun modifyPlaylist(
@@ -75,21 +97,7 @@ class CreatePlaylistViewModel @Inject constructor(
                     )
                 }
                 if (status == 200) {
-                    playlistDao.upsertPlaylist(
-                        PlaylistEntity(
-                            id = playlistId,
-                            uri = "spotify:playlist:$playlistId",
-                            ownerUsername = withContext(Dispatchers.IO) { spClient.username() }
-                                ?: "",
-                            revision = "",
-                            name = name,
-                            description = description ?: "",
-                            pictureId = "",
-                            isCollaborative = isCollaborative,
-                            isDeletedByOwner = false,
-                            timestamp = System.currentTimeMillis(),
-                        )
-                    )
+                    playlistDao.updateDetails(playlistId, name, description ?: "", isCollaborative)
                     _result.tryEmit(Result.success(playlistId))
                 } else {
                     Log.w("CreatePlaylistViewModel", "Failed to modify with status code: $status")

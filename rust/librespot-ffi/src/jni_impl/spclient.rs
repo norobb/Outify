@@ -741,6 +741,32 @@ pub extern "system" fn create_playlist(
     }
 }
 
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_isPlaylistPublic")]
+pub extern "system" fn is_playlist_public(
+    mut env: JNIEnv,
+    _class: JClass,
+    playlist_id: JString,
+) -> jboolean {
+    let playlist_id: String = match env.get_string(&playlist_id) {
+        Ok(id) => id.into(),
+        Err(e) => {
+            throw_exception(&mut env, format!("failed to get playlist id: {e}"));
+            return 0;
+        }
+    };
+
+    let result =
+        crate::network_rt().block_on(SpotifyClient::get().is_playlist_public(&playlist_id));
+    match result {
+        Ok(public) => public.into(),
+        Err(e) => {
+            error!("is_playlist_public failed: {e}");
+            throw_exception(&mut env, format!("is_playlist_public failed: {e}"));
+            0
+        }
+    }
+}
+
 #[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_modifyPlaylist")]
 pub extern "system" fn modify_playlist(
     mut env: JNIEnv,
@@ -1190,15 +1216,15 @@ pub extern "system" fn join_blend(mut env: JNIEnv, _class: JClass, token: JStrin
     blend_result(&mut env, result)
 }
 
-/// Blend token of an open.spotify.com or spotify.link address; null when it is not a Blend link.
-#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_extractBlendToken")]
-pub extern "system" fn extract_blend_token(mut env: JNIEnv, _class: JClass, link: JString) -> jstring {
+/// The open.spotify.com address behind a spotify.link short link; null when there is none.
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_resolveShortLink")]
+pub extern "system" fn resolve_short_link(mut env: JNIEnv, _class: JClass, link: JString) -> jstring {
     let Ok(link) = env.get_string(&link).map(String::from) else {
         return std::ptr::null_mut();
     };
-    let token = crate::network_rt()
-        .block_on(async { SpotifyClient::get().extract_blend_token(link).await });
-    match token.and_then(|t| env.new_string(t).ok()) {
+    let address = crate::network_rt()
+        .block_on(async { SpotifyClient::get().resolve_short_link(&link).await });
+    match address.and_then(|a| env.new_string(a).ok()) {
         Some(value) => value.into_raw(),
         None => std::ptr::null_mut(),
     }

@@ -3,7 +3,7 @@
     <shortcut
         android:shortcutId="play_liked"
         android:enabled="true"
-        android:icon="@drawable/media3_icon_heart_filled"
+        android:icon="@drawable/ic_shortcut_liked"
         android:shortcutShortLabel="@string/common_play_liked_tracks">
         <intent
             android:action="android.intent.action.VIEW"

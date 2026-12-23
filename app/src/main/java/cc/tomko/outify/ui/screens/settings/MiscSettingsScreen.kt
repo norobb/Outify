@@ -1,8 +1,14 @@
 package cc.tomko.outify.ui.screens.settings
 
+import android.content.Intent
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Restore
@@ -33,12 +40,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.R
 import cc.tomko.outify.data.repository.OutifyBackup
@@ -93,6 +105,7 @@ fun MiscSettingsScreen(
                         icon = { Icon(Icons.Default.Screenshot, contentDescription = null) }
                     )
                 }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) entry { OpenLinksEntry() }
             }
         }
 
@@ -373,4 +386,29 @@ private fun BusyRow(text: String) {
             color = MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+/** Android leaves links of a site the app does not own switched off; only the user can allow them. */
+@RequiresApi(Build.VERSION_CODES.S)
+@Composable
+private fun OpenLinksEntry() {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        val state = context.getSystemService(DomainVerificationManager::class.java)
+            .getDomainVerificationUserState(context.packageName)
+        allowed = state != null && state.isLinkHandlingAllowed &&
+            state.hostToStateMap["open.spotify.com"] != DomainVerificationUserState.DOMAIN_STATE_NONE
+        onPauseOrDispose { }
+    }
+    PreferenceEntry(
+        title = { Text(stringResource(R.string.settings_open_links)) },
+        description = stringResource(if (allowed) R.string.settings_open_links_on else R.string.settings_open_links_off),
+        icon = { Icon(Icons.Default.Link, contentDescription = null) },
+        onClick = {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, "package:${context.packageName}".toUri())
+            )
+        },
+    )
 }

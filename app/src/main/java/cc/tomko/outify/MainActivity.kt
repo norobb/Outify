@@ -49,6 +49,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import android.util.Log
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -76,8 +77,10 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import cc.tomko.outify.MainActivity.MainActivity.LocalSharedTransitionScope
 import cc.tomko.outify.core.AuthManager
 import cc.tomko.outify.core.SpClient
-import cc.tomko.outify.core.jam.JamNative
 import cc.tomko.outify.core.model.Episode
+import cc.tomko.outify.core.model.SPOTIFY_LINK_HOSTS
+import cc.tomko.outify.core.model.SPOTIFY_SHORT_LINK_HOSTS
+import cc.tomko.outify.core.model.spotifyLinkTarget
 import cc.tomko.outify.core.spirc.VolumeController
 import cc.tomko.outify.data.repository.InterfaceSettings
 import cc.tomko.outify.data.repository.PendingBackupImport
@@ -118,7 +121,7 @@ import cc.tomko.outify.ui.viewmodel.player.PlayerViewModel
 import cc.tomko.outify.ui.viewmodel.player.QueueViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -136,7 +139,8 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var updater: cc.tomko.outify.update.Updater
 
-    private val deepLinkFlow = MutableSharedFlow<Uri>(extraBufferCapacity = 1)
+    /** Keeps the link that started the app until the UI is there to follow it. */
+    private val deepLinks = Channel<Uri>(Channel.BUFFERED)
 
     @Volatile
     private var assistContentRoute: Route? = null
@@ -178,8 +182,9 @@ class MainActivity : ComponentActivity() {
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        intent?.data?.let {
-            deepLinkFlow.tryEmit(it)
+        // A recreated activity has followed its link already.
+        if (savedInstanceState == null) intent?.data?.let {
+            deepLinks.trySend(it)
         }
 
         setContent {
@@ -194,7 +199,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
 
         intent.data?.let {
-            deepLinkFlow.tryEmit(it)
+            deepLinks.trySend(it)
         }
     }
 
@@ -212,12 +217,13 @@ class MainActivity : ComponentActivity() {
         val entryViewModelStoreProvider = rememberViewModelStoreProvider()
 
         LaunchedEffect(Unit) {
-            deepLinkFlow.collect { uri ->
+            for (uri in deepLinks) {
                 val path = uri.lastPathSegment?.lowercase() ?: ""
                 if (path.endsWith(".outify")) {
                     PendingBackupImport.offer(uri)
                     backStack.add(Route.MiscSettings)
                 } else {
+                    if (uri.scheme != "outify") viewModel.awaitConnection()
                     parseDeepLinkUriToNavKey(uri)?.let { navKey ->
                         backStack.add(navKey)
                     }
@@ -252,6 +258,7 @@ class MainActivity : ComponentActivity() {
         )
 
         val currentRoute = backStack.currentOr(startRoute)
+        if (BuildConfig.DEBUG) LaunchedEffect(currentRoute) { Log.d("Navigation", "$currentRoute (depth ${backStack.size})") }
         val onNavItemSelected: (NavDestination) -> Unit = { item ->
             if (backStack.last() != item.route) backStack.add(item.route)
             else cc.tomko.outify.ui.components.navigation.TabReselect.events.tryEmit(item.route)
@@ -297,7 +304,7 @@ class MainActivity : ComponentActivity() {
         val currentAudio by viewModel.currentAudio.collectAsState(initial = null)
 
         val density = LocalDensity.current
-        val fixedDensity = Density(density.density, fontScale = interfaceSettings.fontScale)
+        val fixedDensity = Density(density.density, fontScale = density.fontScale * interfaceSettings.fontScale)
 
         val themeMode =
             if (interfaceSettings.dynamicTheme) ThemeMode.DYNAMIC_ALBUM else if (interfaceSettings.dynamicSystem) ThemeMode.DYNAMIC_SYSTEM else ThemeMode.STATIC
@@ -320,8 +327,8 @@ class MainActivity : ComponentActivity() {
             lastDetailRoute?.let { route ->
                 val (id, label, icon) = when (route) {
                     is Route.ArtistScreen -> Triple("detail_artist", "Artist", Icons.Default.Person)
-                    is Route.AlbumScreen,
-                    is Route.TrackScreen -> Triple("detail_album", "Album", Icons.Default.Album)
+                    is Route.AlbumScreen -> Triple("detail_album", "Album", Icons.Default.Album)
+                    is Route.TrackScreen -> Triple("detail_album", "Track", Icons.Default.Album)
 
                     is Route.PlaylistScreen -> Triple(
                         "detail_playlist",
@@ -454,6 +461,7 @@ class MainActivity : ComponentActivity() {
                                             },
                                             addToPlaylist = { viewModel.addToPlaylist(it) },
                                             toggleLike = { viewModel.favorite(it.toUriString()) },
+                                            isPlaylistLiked = viewModel::observeIsPlaylistLiked,
 
                                             addToPlaylistViewModel = addToPlaylistViewModel,
                                             createPlaylistViewModel = createPlaylistViewModel,
@@ -691,81 +699,57 @@ class MainActivity : ComponentActivity() {
         // Launcher shortcut "Search".
         if (uri.scheme == "outify" && uri.host == "search") return Route.SearchScreen
 
-        // https://spotify.link/{shortcode} - resolve the invite to a Jam token.
-        if (uri.host == "spotify.link" && (uri.scheme == "https" || uri.scheme == "http")) {
-            val token = withContext(Dispatchers.IO) { JamNative.extractToken(uri.toString()) }
-            if (!token.isNullOrBlank()) {
-                GlobalPopupController.show(PopupSpec.JamJoin(token))
-                return null
-            }
-            val blendToken = withContext(Dispatchers.IO) { SpClient().extractBlendToken(uri.toString()) }
-            if (!blendToken.isNullOrBlank()) GlobalPopupController.show(PopupSpec.BlendJoin(blendToken))
-            return null
-        }
-
-        // spotify:x:y (opaque)
+        // spotify:x:y (opaque); older links read spotify:user:name:playlist:id
         if (uri.scheme == "spotify" && uri.host == null) {
-            val ssp = uri.schemeSpecificPart ?: return null
-            val parts = ssp.split(":")
-            if (parts.size == 2) {
-                val type = parts[0]
-
-                return when (type) {
-                    "album" -> Route.AlbumScreen(uri.toString())
-                    "artist" -> Route.ArtistScreen(uri.toString())
-                    "track" -> Route.TrackScreen(uri.toString())
-                    "playlist" -> Route.PlaylistScreen(uri.toString())
-                    "user" -> Route.ProfileScreen(uri.toString())
-                    else -> null
-                }
-            }
+            val parts = uri.schemeSpecificPart.orEmpty().substringBefore('?').split(":")
+            return if (parts.size < 2) null else detailRoute(parts[parts.size - 2], parts.last())
         }
 
         // spotify://x/y
-        if (uri.scheme == "spotify" && uri.host != null) {
-            val id = uri.lastPathSegment ?: return null
-            val internalUri = "spotify:${uri.host}:$id"
-            return when (uri.host) {
-                "album" -> Route.AlbumScreen(internalUri)
-                "artist" -> Route.ArtistScreen(internalUri)
-                "track" -> Route.TrackScreen(internalUri)
-                "playlist" -> Route.PlaylistScreen(internalUri)
-                "user" -> Route.ProfileScreen(internalUri)
-                else -> null
-            }
+        if (uri.scheme == "spotify") return detailRoute(uri.host, uri.lastPathSegment)
+
+        val address = if (uri.host in SPOTIFY_SHORT_LINK_HOSTS) {
+            withContext(Dispatchers.IO) { SpClient().resolveShortLink(uri.toString()) }?.toUri()
+        } else uri
+        val (type, id) = address?.takeIf { it.host in SPOTIFY_LINK_HOSTS }
+            ?.let { spotifyLinkTarget(it.pathSegments) }
+            ?: return openInBrowser(address ?: uri)
+        when (type) {
+            "socialsession" -> GlobalPopupController.show(PopupSpec.JamJoin(id))
+            "blend" -> GlobalPopupController.show(PopupSpec.BlendJoin(id))
+            else -> return detailRoute(type, id) ?: openInBrowser(address)
         }
-
-        // https://open.spotify.com/x/y
-        if (uri.scheme == "https" && uri.host == "open.spotify.com") {
-            val segments = uri.pathSegments
-            // open.spotify.com/blend/taste-match/<token>
-            if (segments.firstOrNull() == "blend" && segments.size >= 2) {
-                segments.last().takeIf { it.all(Char::isLetterOrDigit) }
-                    ?.let { GlobalPopupController.show(PopupSpec.BlendJoin(it)) }
-                return null
-            }
-            if (segments.size >= 2) {
-                val type = segments[0]
-                val id = segments[1]
-                val internalUri = "spotify:$type:$id"
-
-                return when (type) {
-                    "album" -> Route.AlbumScreen(internalUri)
-                    "artist" -> Route.ArtistScreen(internalUri)
-                    "track" -> Route.TrackScreen(internalUri)
-                    "playlist" -> Route.PlaylistScreen(internalUri)
-                    "user" -> Route.ProfileScreen(internalUri)
-                    "socialsession" -> {
-                        println("social session: $type $id = ${uri.pathSegments}")
-                        GlobalPopupController.show(PopupSpec.JamJoin(id))
-                        null
-                    }
-
-                    else -> null
-                }
-            }
-        }
-
         return null
+    }
+
+    /** A Spotify page the app does not have. Asks for the default browser: the link itself may belong to this app. */
+    private fun openInBrowser(uri: Uri): NavKey? {
+        if (uri.scheme != "https" && uri.scheme != "http") return null
+        val view = Intent(Intent.ACTION_VIEW, uri).apply {
+            selector = Intent(Intent.ACTION_VIEW, Uri.fromParts("http", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
+        }
+        runCatching { startActivity(view) }.onFailure { Log.w("MainActivity", "no browser for $uri", it) }
+        return null
+    }
+
+    private suspend fun detailRoute(type: String?, id: String?): NavKey? {
+        if (id.isNullOrBlank()) return null
+        val uri = "spotify:$type:$id"
+        return when (type) {
+            "album" -> Route.AlbumScreen(uri)
+            "artist" -> Route.ArtistScreen(uri)
+            "track" -> Route.TrackScreen(uri)
+            "playlist" -> Route.PlaylistScreen(uri)
+            "user" -> Route.ProfileScreen(uri)
+            "show" -> Route.ShowScreen(uri)
+            "collection" -> if (id == "tracks") Route.LikedScreen() else null
+            "search" -> Route.SearchScreen
+            // An episode has no page of its own: its podcast has it in the list.
+            "episode" -> withContext(Dispatchers.IO) {
+                runCatching { cc.tomko.outify.core.EpisodeDetails.fromJson(SpClient().getEpisodeDetails(id)).showUri }.getOrNull()
+            }?.takeIf { it.isNotBlank() }?.let { Route.ShowScreen(it) }
+
+            else -> null
+        }
     }
 }

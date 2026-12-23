@@ -76,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -207,7 +208,7 @@ fun SharedTransitionScope.SearchScreen(
                         IconButton(onClick = {
                             backStack.popKeepingRoot()
                         }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                         }
 
                         Text(
@@ -473,7 +474,7 @@ fun SharedTransitionScope.SearchScreen(
                                             )
                                         )
                                     },
-                                    contentDescription = playlist.attributes.description,
+                                    contentDescription = playlist.attributes.name,
                                     sharedTransitionScope = this@SearchScreen,
                                     trailingContent = {
                                         Row(
@@ -789,7 +790,7 @@ fun SharedTransitionScope.SearchScreen(
                                         }
 
                                     },
-                                    contentDescription = playlist.attributes.description,
+                                    contentDescription = playlist.attributes.name,
                                     sharedTransitionScope = this@SearchScreen,
                                     modifier = Modifier.animateItem()
                                 )
@@ -826,6 +827,7 @@ fun SharedTransitionScope.SearchScreen(
                                     onRowClick = {
                                         spirc.load(episode.toOutifyUri())
                                         viewModel.setAudio(episode.toPlayableAudio())
+                                        viewModel.addToHistory(item)
                                     },
                                     onArtworkClick = openShow,
                                     onShowNameClick = openShow,
@@ -854,7 +856,7 @@ fun SharedTransitionScope.SearchScreen(
                                     supportingContent = {
                                         Text(
                                             profile.followersCount?.let {
-                                                stringResource(R.string.search_profile_followers, it)
+                                                pluralStringResource(R.plurals.search_profile_followers, it, it)
                                             } ?: stringResource(R.string.search_section_profiles)
                                         )
                                     },
@@ -978,7 +980,7 @@ fun MaterialSearchBar(
                 trailingIcon = {
                     if (isLoading) {
                         ContainedLoadingIndicator(modifier = Modifier.size(20.dp))
-                    } else {
+                    } else if (query.isNotEmpty()) {
                         IconButton(onClick = {
                             onQueryChange("")
                         }) {

@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,14 +68,15 @@ import cc.tomko.outify.ScreenBottomPadding
 import cc.tomko.outify.core.model.Artist
 import cc.tomko.outify.core.model.Profile
 import cc.tomko.outify.core.model.Track
+import cc.tomko.outify.core.model.plainDescription
 import cc.tomko.outify.core.model.toPlayableAudio
 import cc.tomko.outify.core.model.toSpotifyUri
 import cc.tomko.outify.fabBottomPadding
 import cc.tomko.outify.ui.GlobalPopupController
 import cc.tomko.outify.ui.PopupSpec
 import cc.tomko.outify.ui.components.ArtworkBackground
-import cc.tomko.outify.ui.components.AutoScrollingText
 import cc.tomko.outify.ui.components.CollapsingHeader
+import cc.tomko.outify.ui.components.CollapsingHeaderTitle
 import cc.tomko.outify.ui.components.DownloadCollectionButton
 import cc.tomko.outify.ui.components.ErrorScreen
 import cc.tomko.outify.ui.components.PlaylistDetailSkeleton
@@ -140,7 +142,11 @@ fun SharedTransitionScope.PlaylistScreen(
                 viewModel.buildPlaylistRows(playlist)
             }
 
-            val filteredRows = remember(playlistRows, searchQuery, viewModel) {
+            LaunchedEffect(playlistRows, searchQuery.isBlank()) {
+                if (searchQuery.isNotBlank()) viewModel.loadAllTracks(playlistRows.map { it.trackUri })
+            }
+
+            val filteredRows = remember(playlistRows, searchQuery, viewModel, viewModel.trackMetadataMap.size) {
                 if (searchQuery.isBlank()) playlistRows
                 else playlistRows.filter { row ->
                     val state = viewModel.getTrackState(row.trackUri)
@@ -316,11 +322,7 @@ fun SharedTransitionScope.PlaylistScreen(
                         )
                     },
                     titleContent = {
-                        AutoScrollingText(
-                            text = playlist.attributes.name,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            gradientEdgeColor = MaterialTheme.colorScheme.surface,
-                        )
+                        CollapsingHeaderTitle(playlist.attributes.name, collapsingState.collapseFraction)
 
                         Row {
                             Box {
@@ -341,7 +343,7 @@ fun SharedTransitionScope.PlaylistScreen(
                             Spacer(modifier = Modifier.width((authors.take(showAvatarCount).size * 12).dp))
 
                             Text(
-                                text = stringResource(R.string.count_songs_bullet, tracks.size),
+                                text = pluralStringResource(R.plurals.count_songs_bullet, tracks.size, tracks.size),
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -364,7 +366,7 @@ fun SharedTransitionScope.PlaylistScreen(
                                         PopupSpec.ModifyPlaylist(
                                             playlistId = playlist.id,
                                             name = playlist.attributes.name,
-                                            description = playlist.attributes.description,
+                                            description = playlist.attributes.plainDescription,
                                             collaborative = playlist.attributes.isCollaborative,
                                             canEditMetadata = playlist.capabilities.canEditMetadata,
                                             canModifyPermissions = playlist.capabilities.canAdministratePermissions,

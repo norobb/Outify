@@ -112,6 +112,8 @@ class LikedRepository @Inject constructor(
         likedDao.deactivateCollection(lease.session.sessionId, lease.generation)
     }
 
+    suspend fun forgetCollectionOwner() = trackSyncMutex.withLock { likedDao.clearCollectionOwner() }
+
     /** Recover missing metadata too, including batches interrupted on a previous run. */
     suspend fun syncLikedTracksFromCollection(lease: CollectionLease) =
         withContext(Dispatchers.IO) {

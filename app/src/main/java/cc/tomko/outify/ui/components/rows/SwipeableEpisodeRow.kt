@@ -68,6 +68,7 @@ fun SharedTransitionScope.SwipeableEpisodeRowConfigured(
     isLoaded: Boolean = false,
     isPlaybackPlaying: Boolean = false,
     isSelected: Boolean = false,
+    withShowName: Boolean = true,
 
     onRowClick: (() -> Unit)? = null,
     onRowLongClick: (() -> Unit)? = null,
@@ -138,7 +139,7 @@ fun SharedTransitionScope.SwipeableEpisodeRowConfigured(
         ) {
             EpisodeRow(
                 title = episode.name,
-                showName = episode.showName,
+                showName = if (withShowName) episode.showName else "",
                 artworkUrl = artworkUrl,
                 duration = episode.duration,
                 publishTime = episode.publishTime,
@@ -196,7 +197,6 @@ fun SharedTransitionScope.EpisodeRow(
     color: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
     val tertiary = MaterialTheme.colorScheme.tertiary
-    val tertiaryContainer = MaterialTheme.colorScheme.tertiaryContainer
 
     val imageDp: Dp = when (density) {
         TrackRowDensity.Compact -> 40.dp
@@ -224,7 +224,6 @@ fun SharedTransitionScope.EpisodeRow(
         } else Modifier
 
     Surface(
-        color = tertiaryContainer.copy(alpha = 0.12f),
         modifier = combinedModifier.semantics {
             contentDescription?.let { this.contentDescription = it }
         },
@@ -293,7 +292,7 @@ fun SharedTransitionScope.EpisodeRow(
                     .padding(end = 8.dp),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
+                if (showName.isNotBlank()) Text(
                     text = showName.uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.SemiBold,
@@ -316,7 +315,7 @@ fun SharedTransitionScope.EpisodeRow(
 
                 Text(
                     text = title,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = when (density) {
@@ -383,13 +382,12 @@ fun SharedTransitionScope.EpisodeRow(
 
 @Composable
 private fun formatEpisodeMeta(
-    publishTimeMs: Long,
+    publishTimeSeconds: Long,
     durationMs: Long,
     fullyPlayed: Boolean,
     resumePositionMs: Long
 ): String {
-    val now = System.currentTimeMillis()
-    val daysAgo = TimeUnit.MILLISECONDS.toDays(now - publishTimeMs)
+    val daysAgo = TimeUnit.SECONDS.toDays(System.currentTimeMillis() / 1000 - publishTimeSeconds)
     val whenStr = when {
         daysAgo <= 0 -> stringResource(R.string.time_today)
         daysAgo == 1L -> stringResource(R.string.time_yesterday)

@@ -16,6 +16,7 @@
     <string name="repeat_mode_one">Wiederhole einen</string>
     <string name="repeat_mode_off">Kein wiederholen</string>
     <string name="like">Gefällt mir</string>
+    <string name="unlike">Gefällt mir nicht mehr</string>
     <string name="outify_playback_widget_description">Schneller weg um deine Lieblings Titel wiederzugeben</string>
     <string name="homescreen_most_listened_disclaimer">Bitte beachte, dass diese Daten von Spotify abgerufen werden. Outify erfasst weder deine meistgehörten Künstler noch deine meistgehörten Titel; die angezeigten Daten stammen daher aus offizilen Spotify Diensten.</string>
     <string name="welcome_back">Willkommen zurück, \n%1$s!</string>
@@ -134,9 +135,15 @@
     <string name="offline_status_wifi">Wartet auf WLAN</string>
     <string name="offline_status_charging">Wartet aufs Ladegerät</string>
     <string name="offline_status_blocked">Angehalten: %s</string>
-    <string name="offline_status_running">Noch %d Songs</string>
+    <plurals name="offline_status_running">
+        <item quantity="one">Noch %d Song</item>
+        <item quantity="other">Noch %d Songs</item>
+    </plurals>
     <string name="offline_status_preparing">Wird vorbereitet…</string>
-    <string name="offline_status_waiting">%d Songs warten</string>
+    <plurals name="offline_status_waiting">
+        <item quantity="one">%d Song wartet</item>
+        <item quantity="other">%d Songs warten</item>
+    </plurals>
     <string name="offline_status_empty">Noch nichts heruntergeladen</string>
     <string name="offline_status_done">Alles ist heruntergeladen</string>
     <string name="offline_resume">Fortsetzen</string>
@@ -178,7 +185,10 @@
     <string name="settings_smart_shuffle">Smart Shuffle</string>
     <string name="settings_smart_shuffle_desc">Bei heruntergeladener Musik: Zufallswiedergabe verteilt Songs desselben Künstlers und spielt kürzlich Gehörtes später</string>
     <string name="search_section_profiles">Profile</string>
-    <string name="search_profile_followers">%1$d Follower</string>
+    <plurals name="search_profile_followers">
+        <item quantity="one">%1$d Follower</item>
+        <item quantity="other">%1$d Follower</item>
+    </plurals>
     <string name="recap_title">Dein Rückblick</string>
     <string name="recap_teaser">Deine Top-Künstler, Top-Songs und Hörzeit</string>
     <string name="recap_this_year">Dieses Jahr</string>
@@ -226,4 +236,18 @@
     <string name="reset_gestures_text">Deine eigenen Wischgesten werden durch die Standardgesten ersetzt.</string>
     <string name="clear_history_title">Suchverlauf löschen?</string>
     <string name="clear_history_text">Alle gespeicherten Suchen werden entfernt.</string>
+    <plurals name="playlist_row_tracks">
+        <item quantity="one">Playlist · %1$d Titel</item>
+        <item quantity="other">Playlist · %1$d Titel</item>
+    </plurals>
+    <string name="toast_queue_failed">Konnte nicht zur Warteschlange hinzugefügt werden</string>
+    <string name="player_not_playing">Keine Wiedergabe</string>
+    <string name="player_ff">Vorspulen</string>
+    <string name="player_fr">Zurückspulen</string>
+    <string name="playlist_public_on">Wird in deinem Profil angezeigt</string>
+    <string name="playlist_public_off">Wird nicht in deinem Profil angezeigt</string>
+    <string name="toast_added_to_playlist">Zu %1$s hinzugefügt</string>
+    <string name="toast_removed_from_playlist">Aus %1$s entfernt</string>
+    <string name="toast_playlist_failed">%1$s konnte nicht geändert werden</string>
+    <string name="debug_share_logs">Protokolle teilen</string>
 </resources>

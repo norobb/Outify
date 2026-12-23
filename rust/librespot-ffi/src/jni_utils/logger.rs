@@ -15,14 +15,31 @@ unsafe extern "C" {
 pub struct AndroidLogger {
     #[allow(dead_code)]
     jvm: JavaVM,
+    verbose: bool,
+}
+
+/// What a debug build logs: everything of ours, and librespot only down to debug,
+/// because its trace lines print access tokens.
+fn verbose_level(target: &str) -> LevelFilter {
+    if target.starts_with("librespot_ffi") {
+        LevelFilter::Trace
+    } else if target.starts_with("librespot") {
+        LevelFilter::Debug
+    } else {
+        LevelFilter::Info
+    }
 }
 
 impl AndroidLogger {
     /// Initialize the global logger.
-    pub fn init(jvm: JavaVM, level: LevelFilter) -> Result<(), log::SetLoggerError> {
-        let logger = AndroidLogger { jvm };
+    pub fn init(jvm: JavaVM, verbose: bool) -> Result<(), log::SetLoggerError> {
+        let logger = AndroidLogger { jvm, verbose };
         log::set_boxed_logger(Box::new(logger))?;
-        log::set_max_level(level);
+        log::set_max_level(if verbose {
+            LevelFilter::Trace
+        } else {
+            LevelFilter::Info
+        });
         Ok(())
     }
 }
@@ -51,8 +68,8 @@ fn log_to_ndk(level: Level, tag: &str, msg: &str) {
 }
 
 impl log::Log for AndroidLogger {
-    fn enabled(&self, _metadata: &Metadata) -> bool {
-        true
+    fn enabled(&self, metadata: &Metadata) -> bool {
+        !self.verbose || metadata.level() <= verbose_level(metadata.target())
     }
 
     fn log(&self, record: &Record) {
@@ -66,4 +83,17 @@ impl log::Log for AndroidLogger {
     }
 
     fn flush(&self) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn librespot_trace_with_its_tokens_never_reaches_the_log() {
+        assert!(Level::Trace <= verbose_level("librespot_ffi::spirc"));
+        assert!(Level::Debug <= verbose_level("librespot_core::login5"));
+        assert!(Level::Trace > verbose_level("librespot_core::login5"));
+        assert!(Level::Trace > verbose_level("librespot_oauth"));
+    }
 }

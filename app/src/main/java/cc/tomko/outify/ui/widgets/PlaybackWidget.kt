@@ -148,9 +148,13 @@ class PlaybackWidget : GlanceAppWidget() {
         spirc: SpircWrapper
     ) {
         val size = LocalSize.current
-        if (itemsList.isEmpty()) {
+        // One cell only fits a cover; the player bar would be a sliver there.
+        val roomForPlayer = size.width >= 200.dp && (itemsList.isEmpty() || size.height >= 130.dp)
+        val nowPlaying = currentAudio.takeIf { roomForPlayer }
+        if (itemsList.isEmpty() && nowPlaying == null) {
             Text(
                 LocalContext.current.getString(R.string.widget_no_items),
+                style = TextStyle(color = GlanceTheme.colors.onBackground),
                 modifier = GlanceModifier.fillMaxSize()
             )
             return
@@ -165,40 +169,42 @@ class PlaybackWidget : GlanceAppWidget() {
         val possibleItemsPerRow = (availableWidth / 80.dp).toInt()
         val itemsPerRow = possibleItemsPerRow
             .coerceIn(1, maxItemsPerRow)
-            .coerceAtMost(itemsList.size)
+            .coerceAtMost(itemsList.size.coerceAtLeast(1))
 
         val itemSize =
             ((availableWidth - gap * (itemsPerRow - 1)) / itemsPerRow).coerceAtMost(150.dp)
         val gridRows = itemsList.chunked(itemsPerRow)
 
         Column(modifier = GlanceModifier.padding(vertical = outerPadding)) {
-            LazyColumn(
-                modifier = GlanceModifier
-                    .padding(outerPadding)
-                    .cornerRadius(android.R.dimen.system_app_widget_inner_radius)
-                    .background(GlanceTheme.colors.secondaryContainer),
-                horizontalAlignment = Alignment.Horizontal.CenterHorizontally
-            ) {
-                gridRows.forEachIndexed { rowIndex, rowItems ->
-                    item {
-                        Row(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .let { if (rowIndex > 0) it.padding(top = gap) else it }
-                        ) {
-                            rowItems.forEachIndexed { itemIndex, mediaItem ->
-                                if (itemIndex > 0) Spacer(GlanceModifier.width(gap))
-                                MediaEntry(item = mediaItem, size = itemSize, spirc)
+            if (itemsList.isNotEmpty()) {
+                LazyColumn(
+                    modifier = GlanceModifier
+                        .padding(outerPadding)
+                        .cornerRadius(android.R.dimen.system_app_widget_inner_radius)
+                        .background(GlanceTheme.colors.secondaryContainer),
+                    horizontalAlignment = Alignment.Horizontal.CenterHorizontally
+                ) {
+                    gridRows.forEachIndexed { rowIndex, rowItems ->
+                        item {
+                            Row(
+                                modifier = GlanceModifier
+                                    .fillMaxWidth()
+                                    .let { if (rowIndex > 0) it.padding(top = gap) else it }
+                            ) {
+                                rowItems.forEachIndexed { itemIndex, mediaItem ->
+                                    if (itemIndex > 0) Spacer(GlanceModifier.width(gap))
+                                    MediaEntry(item = mediaItem, size = itemSize, spirc)
+                                }
                             }
                         }
                     }
                 }
+
+                Spacer(GlanceModifier.height(outerPadding))
             }
 
-            Spacer(GlanceModifier.height(outerPadding))
 
-
-            if (currentAudio != null) {
+            if (nowPlaying != null) {
                 val accentColor = currentAudioBitmap?.extractThemeColor()
                 val context = LocalContext.current
 
@@ -229,7 +235,7 @@ class PlaybackWidget : GlanceAppWidget() {
 
                     Column(modifier = GlanceModifier.defaultWeight()) {
                         Text(
-                            text = currentAudio.name,
+                            text = nowPlaying.name,
                             maxLines = 1,
                             style = TextStyle(
                                 color = GlanceTheme.colors.onTertiaryContainer,
@@ -238,8 +244,8 @@ class PlaybackWidget : GlanceAppWidget() {
                             )
                         )
 
-                        val subtitle = currentAudio.artists?.joinToString { it.name }
-                            ?: currentAudio.showName
+                        val subtitle = nowPlaying.artists?.joinToString { it.name }
+                            ?: nowPlaying.showName
                             ?: LocalContext.current.getString(R.string.player_unknown_source)
 
                         Text(
@@ -259,7 +265,7 @@ class PlaybackWidget : GlanceAppWidget() {
                             contentDescription = LocalContext.current.getString(R.string.common_previous),
                             colorFilter = ColorFilter.tint(GlanceTheme.colors.onTertiaryContainer),
                             modifier = GlanceModifier.size(28.dp)
-                                .clickable { spirc.playerPrevious() }
+                                .clickable { spirc.runWhenUsable("widget") { spirc.playerPrevious() } }
                         )
                         Spacer(GlanceModifier.width(8.dp))
                         val playPauseIcon =
@@ -270,14 +276,14 @@ class PlaybackWidget : GlanceAppWidget() {
                             contentDescription = LocalContext.current.getString(R.string.cd_play_pause),
                             colorFilter = ColorFilter.tint(GlanceTheme.colors.onTertiaryContainer),
                             modifier = GlanceModifier.size(32.dp)
-                                .clickable { spirc.playerPlayPause() }
+                                .clickable { spirc.runWhenUsable("widget") { spirc.playerPlayPause() } }
                         )
                         Spacer(GlanceModifier.width(8.dp))
                         Image(
                             provider = ImageProvider(androidx.media3.session.R.drawable.media3_icon_next),
                             contentDescription = LocalContext.current.getString(R.string.common_next),
                             colorFilter = ColorFilter.tint(GlanceTheme.colors.onTertiaryContainer),
-                            modifier = GlanceModifier.size(28.dp).clickable { spirc.playerNext() }
+                            modifier = GlanceModifier.size(28.dp).clickable { spirc.runWhenUsable("widget") { spirc.playerNext() } }
                         )
                     }
                 }
@@ -291,7 +297,7 @@ class PlaybackWidget : GlanceAppWidget() {
             item.bitmap,
             modifier = GlanceModifier
                 .cornerRadius(android.R.dimen.system_app_widget_inner_radius)
-                .clickable { spirc.load(OutifyUri.fromUriString(item.uri)) },
+                .clickable { spirc.runWhenUsable("widget") { spirc.load(OutifyUri.fromUriString(item.uri)) } },
             size = size
         )
     }

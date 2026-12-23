@@ -494,7 +494,8 @@ class SearchViewModel @Inject constructor(
                 val bias = when {
                     podcast && talk -> 10.0
                     res == R.string.search_section_playlists -> -1.5
-                    res == R.string.search_section_episodes -> -0.5
+                    // Episode titles quote songs and artists; without "podcast" the music is meant.
+                    res == R.string.search_section_episodes -> -2.0
                     res == R.string.search_section_profiles -> -2.0
                     else -> 0.0
                 }
@@ -506,7 +507,7 @@ class SearchViewModel @Inject constructor(
 
             val top = dominantAlbum(sections[R.string.search_section_tracks].orEmpty(), ranked.flatMap { it.second })
                 ?: ranked.maxByOrNull { it.third }?.second?.firstOrNull()
-                    ?.takeIf { SearchRanker.textMatch(it.toCandidate().title, query) >= 1 }
+                    ?.takeIf { SearchRanker.match(it.toCandidate(), query) >= 1 }
             val byRes = ranked.associate { it.first to it.second }
             buildList {
                 if (top != null) {
@@ -555,9 +556,9 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun SearchUiModel.toCandidate(): SearchRanker.Candidate<SearchUiModel> = when (this) {
-        is SearchUiModel.TrackItem -> SearchRanker.Candidate(this, track.name, track.artists.map { it.id })
+        is SearchUiModel.TrackItem -> SearchRanker.Candidate(this, track.name, track.artists.map { it.id }, track.artists.map { it.name })
         is SearchUiModel.ArtistItem -> SearchRanker.Candidate(this, artist.name, listOf(artist.id))
-        is SearchUiModel.AlbumItem -> SearchRanker.Candidate(this, album.name, album.artists.map { it.id })
+        is SearchUiModel.AlbumItem -> SearchRanker.Candidate(this, album.name, album.artists.map { it.id }, album.artists.map { it.name })
         is SearchUiModel.PlaylistItem -> SearchRanker.Candidate(this, playlist.attributes.name, emptyList())
         is SearchUiModel.ShowItem -> SearchRanker.Candidate(this, show.name, emptyList())
         is SearchUiModel.EpisodeItem -> SearchRanker.Candidate(this, episode.name, emptyList())

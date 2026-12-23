@@ -98,14 +98,16 @@ fun SharedTransitionScope.HomeScreen(
     val audioDramas by viewModel.audioDramas.collectAsState()
     val tracks = metadata.takeIf { it.lease == state.lease }?.tracks.orEmpty()
     val listState = rememberLazyListState()
+    cc.tomko.outify.ui.components.navigation.ScrollToTopOnReselect(Route.HomeScreen, listState)
     val offline = cc.tomko.outify.ui.components.LocalOfflineState.current.offline
     var showAllQuickPicks by rememberSaveable { mutableStateOf(false) }
     var collapseQuickPicks by remember { mutableStateOf(false) }
 
     LaunchedEffect(collapseQuickPicks) {
         if (collapseQuickPicks) {
-            // header, jam, optional warning and quick title precede the quick picks block
-            listState.animateScrollToItem(if (state.error != null || state.partial) 4 else 3)
+            // header, jam, optional audio dramas, optional warning and quick title precede the quick picks block
+            val optional = listOf(audioDramas.isNotEmpty(), state.error != null || state.partial).count { it }
+            listState.animateScrollToItem(3 + optional)
             collapseQuickPicks = false
         }
     }

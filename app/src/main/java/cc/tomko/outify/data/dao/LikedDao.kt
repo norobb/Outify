@@ -19,6 +19,8 @@ import javax.inject.Singleton
 @Dao
 @Singleton
 interface LikedDao {
+    // The cache is readable as long as an account owns it, also offline while no session is active.
+
     @Query(
         """SELECT trackId FROM liked_songs WHERE EXISTS(
         SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1
@@ -40,14 +42,18 @@ interface LikedDao {
     @Query("UPDATE collection_owner SET active = 0 WHERE sessionId = :sessionId AND generation = :generation")
     suspend fun deactivateCollection(sessionId: String, generation: Long)
 
+    /** Signed out: the cached songs belong to nobody and are hidden until the next account claims or clears them. */
+    @Query("DELETE FROM collection_owner")
+    suspend fun clearCollectionOwner()
+
     @Transaction
-    @Query("SELECT * FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1) ORDER BY position ASC")
+    @Query("SELECT * FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1) ORDER BY position ASC")
     fun observeLikedTracks(): Flow<List<LikedTrackWithTrack>>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM liked_songs WHERE trackId = :id AND EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1))")
+    @Query("SELECT EXISTS(SELECT 1 FROM liked_songs WHERE trackId = :id AND EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1))")
     suspend fun containsTrack(id: String): Boolean
 
-    @Query("SELECT EXISTS(SELECT 1 FROM liked_songs WHERE trackId = :id AND EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1))")
+    @Query("SELECT EXISTS(SELECT 1 FROM liked_songs WHERE trackId = :id AND EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1))")
     fun observeIsTrackLiked(id: String): Flow<Boolean>
 
     @Transaction
@@ -84,15 +90,15 @@ interface LikedDao {
     suspend fun updatePosition(id: String, newPosition: Double)
 
     /** Ordered URI snapshot — used for sync comparison */
-    @Query("SELECT trackId FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1) ORDER BY position ASC")
+    @Query("SELECT trackId FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1) ORDER BY position ASC")
     suspend fun getLikedIds(): List<String>
 
     /** Total count, even before metadata loads */
-    @Query("SELECT COUNT(*) FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1)")
+    @Query("SELECT COUNT(*) FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1)")
     fun observeCount(): Flow<Int>
 
     /** Total count (suspend version for sync progress) */
-    @Query("SELECT COUNT(*) FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1)")
+    @Query("SELECT COUNT(*) FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1)")
     suspend fun getCount(): Int
 
     /** Wipe all cached positions (used during full re-sync) */
@@ -100,7 +106,7 @@ interface LikedDao {
     suspend fun clearAll()
 
     /** Id window for triggering metadata fetch */
-    @Query("SELECT trackId FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1) ORDER BY position ASC LIMIT :limit OFFSET :offset")
+    @Query("SELECT trackId FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1) ORDER BY position ASC LIMIT :limit OFFSET :offset")
     suspend fun getIdsWindow(limit: Int, offset: Int): List<String>
 
     /**
@@ -111,7 +117,7 @@ interface LikedDao {
         """
         SELECT t.* FROM liked_songs ls
         INNER JOIN tracks t ON ls.trackId = t.id
-        WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1)
+        WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1)
         ORDER BY ls.position ASC
     """
     )
@@ -128,13 +134,13 @@ interface LikedDao {
         WHERE
             (t.name LIKE '%' || :query || '%'
             OR a.name LIKE '%' || :query || '%')
-            AND EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1)
+            AND EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1)
         ORDER BY ls.position ASC
     """
     )
     fun observeSearchLikedTracks(query: String): Flow<List<TrackWithArtists>>
 
-    @Query("SELECT trackId FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1)")
+    @Query("SELECT trackId FROM liked_songs WHERE EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1)")
     fun observeLikedIds(): Flow<List<String>>
 
     @Query(
@@ -144,7 +150,7 @@ interface LikedDao {
         JOIN track_artists ta ON ta.trackId = ls.trackId
         JOIN tracks t ON t.id = ls.trackId
          WHERE ta.artistId = :artistId
-           AND EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1 AND active = 1)
+           AND EXISTS(SELECT 1 FROM collection_owner WHERE slot = 1)
         ORDER BY ls.position
     """
     )

@@ -8,7 +8,12 @@ import java.text.Normalizer
  * Pure: no Android, no network, so it is unit-tested directly.
  */
 object SearchRanker {
-    data class Candidate<T>(val item: T, val title: String, val artistIds: List<String>)
+    data class Candidate<T>(
+        val item: T,
+        val title: String,
+        val artistIds: List<String>,
+        val artistNames: List<String> = emptyList(),
+    )
 
     /** 0 = no match, 1 = all words contained, 2 = prefix, 3 = exact. */
     fun textMatch(title: String, query: String): Int {
@@ -23,10 +28,22 @@ object SearchRanker {
         }
     }
 
+    /**
+     * Also understands "adele hello" and "hello adele". Words that only name the artist do not
+     * count: every song of an artist would match a search for the artist.
+     */
+    fun match(c: Candidate<*>, query: String): Int {
+        val title = textMatch(c.title, query)
+        val words = normalize(query).split(' ')
+        val artist = normalize(c.artistNames.joinToString(" "))
+        if (artist.isEmpty() || words.all { it in artist }) return title
+        return maxOf(title, textMatch("$artist ${c.title}", query), textMatch("${c.title} $artist", query))
+    }
+
     fun score(c: Candidate<*>, index: Int, query: String, affinity: Map<String, Double>): Double {
         val taste = c.artistIds.maxOfOrNull { affinity[it] ?: 0.0 } ?: 0.0
         // Spotify's rank still matters: a far-down item needs a clear taste signal to jump up.
-        return textMatch(c.title, query) * 1.5 + taste - index * 0.35
+        return match(c, query) * 1.5 + taste - index * 0.35
     }
 
     fun <T> rank(items: List<Candidate<T>>, query: String, affinity: Map<String, Double>): List<T> =

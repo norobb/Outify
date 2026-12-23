@@ -7,5 +7,6 @@ object LibrespotFfi {
     @JvmStatic
     external fun libInit(
         context: Context,
+        verboseLog: Boolean,
     )
 }

@@ -35,7 +35,8 @@ class Updater @Inject constructor(@ApplicationContext private val context: Conte
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun checkAndInstall() {
-        if (started) return
+        // A release would not replace the debug app but land next to it
+        if (started || BuildConfig.DEBUG) return
         started = true
         // Offline or rate limited is normal: stay silent and try again at the next start.
         runCatching { withContext(Dispatchers.IO) { run() } }

@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,7 +126,7 @@ fun AddToPlaylistBottomSheet(
                     )
                 } else {
                     Text(
-                        text = stringResource(R.string.count_tracks, tracks.size),
+                        text = pluralStringResource(R.plurals.count_tracks, tracks.size, tracks.size),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -269,7 +270,7 @@ fun TrackInfoHeader(tracks: List<Track>) {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = stringResource(R.string.queue_tracks_selected, tracks.size),
+                text = pluralStringResource(R.plurals.queue_tracks_selected, tracks.size, tracks.size),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -313,7 +314,7 @@ private fun PlaylistItem(
             },
             supportingContent = {
                 Text(
-                    text = if (isInPlaylist) "$existingCount track${if (existingCount > 1) "s" else ""} in playlist" else "$trackCount tracks",
+                    text = if (isInPlaylist) "$existingCount track${if (existingCount > 1) "s" else ""} in playlist" else pluralStringResource(R.plurals.count_tracks, trackCount, trackCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -39,10 +39,11 @@ val ScreenBottomPadding = 160.dp;
  * With the mini player showing, the stack from the bottom is its 68dp collapsed
  * inset plus its 88dp height, and 12dp of breathing room above that. At 160dp a
  * 56dp button landed on the mini player's top edge, which is the overlap reported
- * in #11.
+ * in #11. Without it, the navigation bar alone ends about 70dp up; it is centered,
+ * but with a fifth entry it is wide enough to reach the button.
  */
 fun fabBottomPadding(isMediaPlaying: Boolean) =
-    if (isMediaPlaying) 168.dp else 60.dp
+    if (isMediaPlaying) 168.dp else 84.dp
 
 fun widgetMediaPreference(id: GlanceId) =
     stringPreferencesKey("widget_media_$id")
@@ -94,6 +95,7 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
         Os.setenv("TMPDIR", cacheDir.absolutePath, true)
         Log.i("OutifyTMP", "TMPDIR=${System.getenv("TMPDIR")}")
         exceptionCollector.install()
+        cc.tomko.outify.debug.DebugTools.install(this)
 
         val libraryLoaded = try {
             System.loadLibrary("librespot_ffi")
@@ -129,7 +131,7 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
         }
 
         appScope.launch {
-            LibrespotFfi.libInit(applicationContext)
+            LibrespotFfi.libInit(applicationContext, BuildConfig.DEBUG)
             spircController.start()
             userProfileCache.start(appScope)
         }

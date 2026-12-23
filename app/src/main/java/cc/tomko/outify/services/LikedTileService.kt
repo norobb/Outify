@@ -11,12 +11,6 @@ import cc.tomko.outify.core.spirc.SpircWrapper
 import cc.tomko.outify.data.repository.LikedRepository
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @AndroidEntryPoint
 class LikedTileService : TileService() {
@@ -29,8 +23,6 @@ class LikedTileService : TileService() {
     @Inject
     lateinit var authManager: AuthManager
 
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-
     override fun onClick() {
         super.onClick()
 
@@ -41,10 +33,9 @@ class LikedTileService : TileService() {
         }
         qsTile.updateTile()
 
-        scope.launch {
-            val success = withContext(Dispatchers.IO) {
-                spircWrapper.shuffleLoad(OutifyUri.Liked.toUriString())
-            }
+        // The tap may have started the app, so Spotify can still be connecting.
+        spircWrapper.runWhenUsable("tile") {
+            val success = spircWrapper.shuffleLoad(OutifyUri.Liked.toUriString())
             qsTile.state = if (success) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 qsTile.subtitle =
@@ -63,15 +54,10 @@ class LikedTileService : TileService() {
         qsTile.state = if (spircWrapper.isUsable) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             qsTile.subtitle = if (authManager.hasCachedCredentials())
-                getString(R.string.count_songs, likedRepository.likedCountState.value)
+                resources.getQuantityString(R.plurals.count_songs, likedRepository.likedCountState.value, likedRepository.likedCountState.value)
             else
                 getString(R.string.tile_login_first)
         }
         qsTile.updateTile()
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
     }
 }

@@ -78,7 +78,9 @@ class SpircWrapper @Inject constructor(
      * null: take the normal route (offline playback, if any, is stopped first).
      */
     private fun loadOffline(contextUri: String?, trackUri: String?, shuffle: Boolean): Boolean? {
-        if (!offline.shouldHandle(contextUri, trackUri, isUsable)) {
+        // The others in a Jam hear only what Spotify plays.
+        val shared = jam.state.value != null && !offline.isOfflineNetwork
+        if (shared || !offline.shouldHandle(contextUri, trackUri, isUsable)) {
             if (offlineActive) offline.stop()
             return null
         }
@@ -215,6 +217,23 @@ class SpircWrapper @Inject constructor(
         return true
     }
 
+    /**
+     * Replaces what plays after [playingTrackUri] on the device that has playback (Soloist or
+     * another one). null: this phone's librespot has it, or nobody.
+     */
+    private fun replaceRemoteQueue(uris: List<String>, playingTrackUri: String?): Boolean? {
+        val current = connectPlayback.snapshot.value?.takeIf { it.isRemote } ?: return null
+        if (playingTrackUri != current.uri) return false // edited for a song that is over
+        val command = connectPlayback.capture("set_queue") ?: return false
+        return connectPlayback.submit(command.copy(queue = uris))
+    }
+
+    /** Playback speed on this phone, whichever of its players has playback. */
+    fun setSpeed(speed: Float) {
+        if (offlineActive) offline.setSpeed(speed)
+        else if (!connectPlayback.setSoloistSpeed(speed)) playbackStateHolder.setSpeed(speed)
+    }
+
     /** The in-app Soloist player's device id while it has playback and its local socket is up. */
     private fun soloistDevice(): String? =
         connectPlayback.snapshot.value?.target?.deviceId?.takeIf { SoloistManager.drivesLocally(it) }
@@ -280,16 +299,18 @@ class SpircWrapper @Inject constructor(
         if (state == SpircState.Ready) applyAutoplay(autoplayEnabled)
     }
 
+    /** Without a network Spotify never gets ready, but downloads and stored data are there. */
+    suspend fun awaitUsable(timeoutMs: Long = 30_000): Boolean =
+        offline.isOfflineNetwork || withTimeoutOrNull(timeoutMs) { isUsableFlow.first { it } } != null
+
     /**
      * For entry points that may cold-start the process (voice, launcher shortcut): waits until
      * Spirc is ready instead of dropping the command, and never lets it crash the process.
+     * If Spotify stays away, [block] runs all the same: downloads play without it, the rest fails.
      */
     fun runWhenUsable(tag: String, block: suspend () -> Unit) {
         scope.launch(Dispatchers.IO) {
-            if (withTimeoutOrNull(30_000) { isUsableFlow.first { it } } == null) {
-                Log.w(TAG, "$tag: Spirc not ready in time")
-                return@launch
-            }
+            if (!awaitUsable()) Log.w(TAG, "$tag: Spirc not ready in time")
             try {
                 block()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -438,6 +459,11 @@ class SpircWrapper @Inject constructor(
             playingTrackUri?.toUriString(),
             shuffle = false
         )?.let { return it }
+        return loadOnline(context, playingTrackUri)
+    }
+
+    @Synchronized
+    private fun loadOnline(context: OutifyUri?, playingTrackUri: OutifyUri?): Boolean {
         if (!requireReady("load")) return false
         val play = ConnectPlay(
             context?.toUriString() ?: OutifyUri.Liked.toUriString(),
@@ -470,16 +496,15 @@ class SpircWrapper @Inject constructor(
         }
     }
 
+    /** Replaces what plays after [playingTrackUri]. false: refused, the queue is as it was. */
     override fun setQueue(uris: Array<String>, playingTrackUri: String?): Boolean {
-        if (offlineActive) {
-            // Only "play next" builds a queue: put its first track after the current one.
-            uris.firstOrNull()?.let { scope.launch { offline.playNext(it) } }
-            return true
-        }
-        queueInJam(uris.toList())?.let { return it }
-        queueOnSoloist(uris.toList())?.let { return it }
+        if (offlineActive) return offline.setUpcoming(uris.toList())
+        // The Jam's queue is shared: tracks can be added, not removed or reordered.
+        if (jam.state.value != null) return false
         if (!requireReady("setQueue")) return false
-        // Remote queue editing is not implemented; it must not steal playback.
+        replaceRemoteQueue(uris.toList(), playingTrackUri)?.let { return it }
+        // Hidden librespot must not be edited or activated while Soloist is the player.
+        if (SoloistManager.isEnabled()) return false
         if (connectPlayback.snapshot.value?.let { it.isLocal || it.target.deviceId.isBlank() } != true) return false
 
         makeThisDeviceActive()
@@ -586,23 +611,81 @@ class SpircWrapper @Inject constructor(
         }
     }
 
+    /** Starts a list at [index], [positionMs] into that track; the tracks after it play next. */
+    suspend fun playList(uris: List<String>, index: Int, positionMs: Long = 0): Boolean {
+        val first = uris.getOrNull(index) ?: return false
+        val rest = uris.drop(index + 1)
+        // The phone's own player knows only downloads, so it takes a mixed list just without Spotify.
+        val online = isUsable && !offline.isOfflineNetwork
+        if (offline.shouldHandle(null, first, isUsable) &&
+            (!online || jam.state.value == null && rest.all(offline::isDownloaded))
+        ) {
+            if (!offlineActive && playbackStateHolder.state.value.isPlaying && online) runCatching { playerPause() }
+            return offline.playTracks(listOf(first) + rest)
+        }
+        if (offlineActive) offline.stop()
+        val now = playbackStateHolder.state.value
+        val started = when {
+            now.currentAudio?.uri != first -> loadOnline(OutifyUri.fromUriString(first), null)
+            now.isPlaying -> true // Spotify refuses to resume what already plays
+            else -> playerPlay()
+        }
+        if (!started) return false
+        if (rest.isEmpty() && positionMs == 0L) return true
+        // The list can only follow a song that is already playing.
+        withTimeoutOrNull(15_000) {
+            // Soloist's own events are ahead of the Connect sample that setQueue checks.
+            kotlinx.coroutines.flow.combine(playbackStateHolder.state, connectPlayback.snapshot) { state, sample ->
+                state.currentAudio?.uri == first && state.isPlaying && (sample?.isRemote != true || sample.uri == first)
+            }.first { it }
+        } ?: return false
+        if (positionMs > 0) seekTo(positionMs)
+        if (rest.isEmpty()) return true
+        return if (connectPlayback.snapshot.value?.isRemote == true && jam.state.value == null) {
+            connectPlayback.replaceQueue(first, rest)
+        } else setQueue(rest.toTypedArray(), first)
+    }
+
     /**
      * Adds a SpotifyURI to queue
      * @param spotifyUri valid form of URI, that will get loaded
      * @return `true` if loaded successfully
      */
-    override fun addToQueue(spotifyUri: String?): Boolean {
+    override fun addToQueue(spotifyUri: String?): Boolean = addToQueue(listOfNotNull(spotifyUri))
+
+    /** [uris] are tracks or episodes; a player takes no whole playlist into its queue. */
+    fun addToQueue(uris: List<String>): Boolean {
+        if (uris.isEmpty()) return false
         if (offlineActive) {
-            spotifyUri?.let { scope.launch { offline.playNext(it) } }
-            return spotifyUri != null
+            if (!isUsable && uris.none(offline::isDownloaded)) return false
+            scope.launch { queueBesideOffline(uris) }
+            return true
         }
-        queueInJam(listOfNotNull(spotifyUri))?.let { return it }
-        queueOnSoloist(listOfNotNull(spotifyUri))?.let { return it }
+        queueInJam(uris)?.let { return it }
+        queueOnSoloist(uris)?.let { return it }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         if (!requireReady("addToQueue")) return false
 
         // TODO: cache in kotlin, so we can have faster UX
-        return Spirc.addToQueue(spotifyUri)
+        return uris.all { Spirc.addToQueue(it) }
+    }
+
+    /**
+     * Puts [uris] next while a download plays. When one of them has to be streamed, Spotify takes
+     * over at the same position with the whole queue; without a connection the others are queued.
+     */
+    private suspend fun queueBesideOffline(uris: List<String>): Boolean {
+        val now = playbackStateHolder.state.value
+        val current = now.currentAudio?.uri
+        if (current == null || !isUsable || offline.isOfflineNetwork || uris.all(offline::isDownloaded)) {
+            return uris.asReversed().map { offline.playNext(it) }.any { it }
+        }
+        val position = playbackStateHolder.estimatePosition().inWholeMilliseconds
+        val queue = listOf(current) + uris + offline.upcoming().map { it.uri }
+        if (!playList(queue, 0, position)) return false
+        // shortcut: Spotify cannot load a song paused, so a paused one is heard for a moment.
+        if (!now.isPlaying) playerPause()
+        return true
     }
 
     /**
@@ -795,18 +878,24 @@ class SpircWrapper @Inject constructor(
      * @param trackUri the track URI to play next
      * @return `true` if successful
      */
-    override suspend fun playNext(trackUri: String): Boolean {
-        if (offlineActive) return offline.playNext(trackUri)
+    override suspend fun playNext(trackUri: String): Boolean = playNext(listOf(trackUri))
+
+    suspend fun playNext(uris: List<String>): Boolean {
+        if (uris.isEmpty()) return false
+        if (offlineActive) return queueBesideOffline(uris)
         // Connect cannot insert at the front of a Jam's queue, so it goes after what is queued already.
-        queueInJam(listOf(trackUri))?.let { return it }
-        // On Soloist it also goes after what is queued already (Connect cannot insert at the front).
-        queueOnSoloist(listOf(trackUri))?.let { return it }
+        queueInJam(uris)?.let { return it }
+        connectPlayback.snapshot.value?.takeIf { it.isRemote }?.let { current ->
+            if (replaceRemoteQueue(uris + current.queue.map { it.uri }, current.uri) == true) return true
+        }
+        // Soloist without playback or with a locked queue: after what is queued already.
+        queueOnSoloist(uris)?.let { return it }
         return try {
             withContext(Dispatchers.IO) {
                 val nextTracks: List<QueueTrackDto> = nextTracks()
 
                 val nextUris = nextTracks.map { it.uri }
-                val newQueue = arrayOf(trackUri) + nextUris.toTypedArray()
+                val newQueue = (uris + nextUris).toTypedArray()
 
                 // Pass the track that is playing now, not the inserted one: play next only
                 // changes what comes after it, so the current track must keep playing.

@@ -44,6 +44,11 @@ impl SpotifyClient {
         Ok(CreatePlaylistResponse { id })
     }
 
+    pub async fn is_playlist_public(&self, id: &str) -> Result<bool, SpotifyApiError> {
+        let session = crate::session::with_session(Clone::clone)?;
+        Ok(playlist_api::is_public(&session, id).await?)
+    }
+
     pub async fn modify_playlist(
         &self,
         id: String,

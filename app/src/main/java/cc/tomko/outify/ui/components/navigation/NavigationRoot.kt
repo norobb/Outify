@@ -225,7 +225,7 @@ fun SharedTransitionScope.NavigationRoot(
                 )
             }
 
-            entry<Route.ProfileScreen>(metadata = navRank(4)) {
+            entry<Route.ProfileScreen>(metadata = EntryScopedViewModels + navRank(4)) {
                 val viewModel: ProfileDetailViewModel = hiltViewModel()
                 LaunchedEffect(it.profileUri) {
                     viewModel.loadProfile(it.profileUri)
@@ -247,7 +247,7 @@ fun SharedTransitionScope.NavigationRoot(
                 )
             }
 
-            entry<Route.ShowScreen>(metadata = navRank(4)) {
+            entry<Route.ShowScreen>(metadata = EntryScopedViewModels + navRank(4)) {
                 val viewModel: ShowDetailViewModel = hiltViewModel()
                 LaunchedEffect(it.showUri) {
                     viewModel.loadShow(it.showUri)

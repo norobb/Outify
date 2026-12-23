@@ -41,6 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.tomko.outify.R
@@ -58,10 +61,9 @@ fun CreatePlaylistBottomSheet(
     playlistId: String? = null,
     initialName: String = "",
     initialDescription: String = "",
-    initialPublic: Boolean = true,
     initialCollaborative: Boolean = false,
-    canEditMetadata: Boolean = false,
-    canModifyPermissions: Boolean = false,
+    canEditMetadata: Boolean = playlistId == null,
+    canModifyPermissions: Boolean = playlistId == null,
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
@@ -70,9 +72,12 @@ fun CreatePlaylistBottomSheet(
 
     var name by remember(playlistId) { mutableStateOf(initialName) }
     var description by remember(playlistId) { mutableStateOf(initialDescription) }
-    var isPublic by remember(playlistId) { mutableStateOf(initialPublic) }
+    var isPublic by remember(playlistId) { mutableStateOf(true) }
+    // Saving sends the visibility along, so an edit has to know the current one first.
+    var publicKnown by remember(playlistId) { mutableStateOf(!isEditMode) }
     var isCollaborative by remember(playlistId) { mutableStateOf(initialCollaborative) }
     var isSaving by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.result.collect { result ->
@@ -89,10 +94,20 @@ fun CreatePlaylistBottomSheet(
                     onCreated(id)
                 },
                 onFailure = { error ->
-                    val message = error.message ?: context.getString(R.string.error_unknown)
-                    InAppNotificationController.show(message, durationMillis = 3000L)
+                    // An in-app notification would sit behind this sheet
+                    errorMessage = error.message ?: context.getString(R.string.error_unknown)
                 }
             )
+        }
+    }
+
+    LaunchedEffect(playlistId) {
+        if (playlistId != null) {
+            viewModel.isPublic(playlistId)?.let {
+                // A collaborative playlist cannot be public.
+                isPublic = it && !isCollaborative
+                publicKnown = true
+            }
         }
     }
 
@@ -177,7 +192,7 @@ fun CreatePlaylistBottomSheet(
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = if (isPublic) "Anyone can see this playlist" else "Only you can see this playlist",
+                            text = stringResource(if (isPublic) R.string.playlist_public_on else R.string.playlist_public_off),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -185,7 +200,7 @@ fun CreatePlaylistBottomSheet(
                     Switch(
                         checked = isPublic,
                         onCheckedChange = { isPublic = it },
-                        enabled = !isCollaborative,
+                        enabled = publicKnown && !isCollaborative,
                     )
                 }
 
@@ -218,6 +233,15 @@ fun CreatePlaylistBottomSheet(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
 
+            errorMessage?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -238,6 +262,7 @@ fun CreatePlaylistBottomSheet(
                 Button(
                     onClick = {
                         isSaving = true
+                        errorMessage = null
                         if (isEditMode) {
                             viewModel.modifyPlaylist(
                                 playlistId = playlistId,
@@ -256,7 +281,7 @@ fun CreatePlaylistBottomSheet(
                         }
                     },
                     modifier = Modifier.weight(1f),
-                    enabled = name.isNotBlank() && !isSaving,
+                    enabled = name.isNotBlank() && publicKnown && !isSaving,
                 ) {
                     Text(
                         when {

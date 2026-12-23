@@ -19,6 +19,7 @@ import cc.tomko.outify.playback.PlaybackStateHolder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import jakarta.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -127,6 +129,8 @@ class PlaylistDetailViewModel @Inject constructor(
                 initialValue = emptySet()
             )
 
+    private var loadJob: Job? = null
+
     init {
         savedStateHandle.get<String>(PLAYLIST_URI_KEY)?.let { uri ->
             loadPlaylist(uri, false)
@@ -136,7 +140,8 @@ class PlaylistDetailViewModel @Inject constructor(
     fun loadPlaylist(playlistUri: String, cleanFetch: Boolean) {
         val uri = playlistUri.substringAfterLast(":").let { "spotify:playlist:$it" }
 
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             savedStateHandle[PLAYLIST_URI_KEY] = uri
             isRefreshing.value = true
             _uiState.value = PlaylistUiState.Loading
@@ -153,7 +158,14 @@ class PlaylistDetailViewModel @Inject constructor(
             }.onFailure { e ->
                 isRefreshing.value = false
                 _uiState.value = PlaylistUiState.Error(e.message ?: "Unknown error")
+                return@launch
             }
+
+            // Follow edits made while the page is open. The timestamp only says when a row was read.
+            metadata.observePlaylist(uri)
+                .filterNotNull()
+                .distinctUntilChanged { old, new -> old == new.copy(timestamp = old.timestamp) }
+                .collect { _uiState.value = PlaylistUiState.Success(it) }
         }
     }
 
@@ -233,6 +245,17 @@ class PlaylistDetailViewModel @Inject constructor(
         _trackMetadata.update { current -> current + (uri to fetched) }
 
         return fetched
+    }
+
+    /** Rows load as they scroll into view; the search needs every song. */
+    suspend fun loadAllTracks(uris: List<String>) {
+        val missing = uris.filterNot(_trackMetadataMap::containsKey)
+        if (missing.isEmpty()) return
+        val fetched = withContext(Dispatchers.IO) {
+            runCatching { metadata.getTrackMetadata(missing) }.getOrDefault(emptyList())
+        }.associateBy { it.uri }
+        _trackMetadataMap.putAll(fetched)
+        _trackMetadata.update { it + fetched }
     }
 
     fun buildPlaylistRows(playlist: Playlist): List<PlaylistRow> =

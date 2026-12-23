@@ -66,6 +66,7 @@ fun GlobalPopupHost(
     openRadio: (Track) -> Unit,
     addToPlaylist: (Track) -> Unit,
     toggleLike: (OutifyUri) -> Unit,
+    isPlaylistLiked: (String) -> kotlinx.coroutines.flow.Flow<Boolean>,
 
     addToPlaylistViewModel: AddToPlaylistViewModel,
     createPlaylistViewModel: CreatePlaylistViewModel,
@@ -185,8 +186,11 @@ fun GlobalPopupHost(
             }
 
             is PopupSpec.PlaylistInfo -> {
+                val uri = popup.playlist.toOutifyUri().toUriString()
+                val isLiked by remember(uri) { isPlaylistLiked(uri) }.collectAsState(initial = false)
                 PlaylistInfoBottomSheet(
                     playlist = popup.playlist,
+                    isLiked = isLiked,
                     artworkUrl = popup.artworkUrl,
                     onDismiss = { GlobalPopupController.dismiss(popup.id) },
                     onOpenPlaylist = {
@@ -194,10 +198,7 @@ fun GlobalPopupHost(
                         GlobalPopupController.dismiss(popup.id)
                     },
                     onOpenCreator = {
-                        backStack.add(
-                            Route.ProfileScreen(
-                                popup.playlist.uri.substringBefore(":").let { "spotify:user:$it" })
-                        )
+                        backStack.add(Route.ProfileScreen("spotify:user:${popup.playlist.ownerUsername}"))
                         GlobalPopupController.dismiss(popup.id)
                     },
 
@@ -269,7 +270,6 @@ fun GlobalPopupHost(
                     playlistId = popup.playlistId,
                     initialName = popup.name,
                     initialDescription = popup.description,
-                    initialPublic = popup.public,
                     initialCollaborative = popup.collaborative,
                     canEditMetadata = popup.canEditMetadata,
                     canModifyPermissions = popup.canModifyPermissions,

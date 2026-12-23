@@ -117,7 +117,7 @@ class ShowMetadataHelper @Inject constructor(
         if (fetched.isEmpty()) {
             // Fallback to cached if available
             val cached = showDao.getShowWithEpisodes(cleanedId)
-            return cached?.toDomain()
+            return cached?.toDomain(storedOnly = true)
         }
 
         val show = fetched.first()

@@ -106,8 +106,8 @@ class SpClient @Inject constructor() {
     /** Joins the Blend behind an invitation token and returns the Blend's playlist URI. Throws on failure. */
     external fun joinBlend(token: String): String?
 
-    /** Blend token of an open.spotify.com or spotify.link address; null when it is not a Blend link. */
-    external fun extractBlendToken(link: String): String?
+    /** The open.spotify.com address behind a spotify.link short link; null when there is none. */
+    external fun resolveShortLink(link: String): String?
 
     /** Share text of the user's Spotify Wrapped summary. Throws when there is none. */
     external fun getWrappedSummary(): String?
@@ -166,6 +166,9 @@ class SpClient @Inject constructor() {
         public: Boolean,
         collaborative: Boolean
     ): String?
+
+    /** Whether the playlist shows on the user's profile. Throws when that cannot be read. */
+    external fun isPlaylistPublic(playlistId: String): Boolean
 
     /**
      * Modifies playlist

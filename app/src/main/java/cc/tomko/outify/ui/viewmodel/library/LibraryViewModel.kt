@@ -41,6 +41,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -84,6 +87,21 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             metadata.syncLikedPlaylists()
         }
+        // A playlist created, followed or unfollowed in the app shows here right away.
+        viewModelScope.launch {
+            var before: Set<String>? = null
+            metadata.observeLikedPlaylistUris().collect { uris ->
+                val now = uris.toSet()
+                before?.let { old ->
+                    playlistUris.update { shown ->
+                        (now - old - shown.toSet()).toList() + (shown - (old - now))
+                    }
+                    // Shown without network too: a deleted playlist must not come back there.
+                    if (now != old) settingsRepository.saveCachedUris(playlistUris.value)
+                }
+                before = now
+            }
+        }
     }
 
     private val _headerArtwork = mutableStateOf<String?>(null)
@@ -93,13 +111,10 @@ class LibraryViewModel @Inject constructor(
     private var playlistsLoaded = false
 
     private val albumUris = MutableStateFlow<List<String>>(emptyList())
-    private var albumsLoaded = false
 
     private val showUris = MutableStateFlow<List<String>>(emptyList())
-    private var showsLoaded = false
 
     private val episodeUris = MutableStateFlow<List<String>>(emptyList())
-    private var episodesLoaded = false
 
     private val _authors = MutableStateFlow<Map<String, Profile>>(emptyMap())
     val authors: StateFlow<Map<String, Profile>> = _authors
@@ -245,6 +260,26 @@ class LibraryViewModel @Inject constructor(
         return url
     }
 
+    // Below the state it uses. Whatever failed without a session loads once there is one.
+    init {
+        viewModelScope.launch {
+            spircController.state.collect {
+                if (it.isUsable) {
+                    loadPlaylistUris()
+                    selectTab(_selectedTab.value)
+                }
+            }
+        }
+        // Saved or removed elsewhere in the app: the open tab follows.
+        viewModelScope.launch {
+            merge(
+                metadata.observeLikedAlbumUris().map { it.toSet() }.distinctUntilChanged().drop(1),
+                likedRepository.observeShowCount().distinctUntilChanged().drop(1),
+                likedRepository.observeEpisodeCount().distinctUntilChanged().drop(1),
+            ).debounce(500).collect { selectTab(_selectedTab.value) }
+        }
+    }
+
     fun loadPlaylistUris(force: Boolean = false) {
         if (!force && playlistsLoaded) return
         viewModelScope.launch {
@@ -271,8 +306,7 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun loadAlbumUris(force: Boolean = false) {
-        if (!force && albumsLoaded) return
+    private fun loadAlbumUris() {
         viewModelScope.launch {
             _isLoadingAlbums.value = true
 
@@ -281,17 +315,17 @@ class LibraryViewModel @Inject constructor(
                 raw.split(",").filter { it.isNotBlank() }
             }.onSuccess { uris ->
                 albumUris.value = uris
-                albumsLoaded = true
+                metadata.cacheSaved(Metadata.TYPE_ALBUM, uris)
             }.onFailure { e ->
                 Log.w("LibraryViewModel", "Failed to fetch album URIs", e)
+                if (albumUris.value.isEmpty()) albumUris.value = metadata.cachedSaved(Metadata.TYPE_ALBUM)
             }
 
             _isLoadingAlbums.value = false
         }
     }
 
-    fun loadShowUris(force: Boolean = false) {
-        if (!force && showsLoaded) return
+    private fun loadShowUris() {
         viewModelScope.launch {
             _isLoadingShows.value = true
 
@@ -300,17 +334,17 @@ class LibraryViewModel @Inject constructor(
                 raw.split(",").filter { it.isNotBlank() }
             }.onSuccess { uris ->
                 showUris.value = uris
-                showsLoaded = true
+                metadata.cacheSaved(Metadata.TYPE_SHOW, uris)
             }.onFailure { e ->
                 Log.w("LibraryViewModel", "Failed to fetch show URIs", e)
+                if (showUris.value.isEmpty()) showUris.value = metadata.cachedSaved(Metadata.TYPE_SHOW)
             }
 
             _isLoadingShows.value = false
         }
     }
 
-    fun loadEpisodeUris(force: Boolean = false) {
-        if (!force && episodesLoaded) return
+    private fun loadEpisodeUris() {
         viewModelScope.launch {
             _isLoadingEpisodes.value = true
 
@@ -321,10 +355,11 @@ class LibraryViewModel @Inject constructor(
                 uris to showMap
             }.onSuccess { (uris, showMap) ->
                 episodeUris.value = uris
+                metadata.cacheSaved(Metadata.TYPE_EPISODE, uris)
                 _episodeShowUris.value = showMap
-                episodesLoaded = true
             }.onFailure { e ->
                 Log.w("LibraryViewModel", "Failed to fetch episode URIs", e)
+                if (episodeUris.value.isEmpty()) episodeUris.value = metadata.cachedSaved(Metadata.TYPE_EPISODE)
             }
 
             _isLoadingEpisodes.value = false
@@ -415,9 +450,9 @@ class LibraryViewModel @Inject constructor(
         artworkCache.clear()
         authorsCache.clear()
         loadPlaylistUris(force = true)
-        loadAlbumUris(force = true)
-        loadShowUris(force = true)
-        loadEpisodeUris(force = true)
+        loadAlbumUris()
+        loadShowUris()
+        loadEpisodeUris()
     }
 
     fun createFolder(folder: PlaylistFolder) {

@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -197,7 +198,7 @@ fun ProfileDetailScreen(
                         )
 
                         Text(
-                            text = stringResource(R.string.account_playlist_count, playlists.size),
+                            text = pluralStringResource(R.plurals.account_playlist_count, playlists.size, playlists.size),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
@@ -298,7 +299,7 @@ private fun ProfilePlaylistRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = stringResource(R.string.count_followers, playlist.followersCount),
+                    text = pluralStringResource(R.plurals.count_followers, playlist.followersCount, playlist.followersCount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1

@@ -22,9 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
@@ -141,7 +141,8 @@ fun SharedTransitionScope.SwipeableTrackRowConfigured(
             modifier = Modifier
         ) {
             TrackRow(
-                title = track.name,
+                // Spotify returns removed songs without a name.
+                title = track.name.ifBlank { stringResource(R.string.state_unavailable) },
                 artists = track.artists,
                 artworkUrl = artworkUrl,
                 isExplicit = track.explicit,

@@ -44,6 +44,7 @@
     <string name="repeat_mode_one">Repeat one</string>
     <string name="repeat_mode_off">No repeat</string>
     <string name="like">Like</string>
+    <string name="unlike">Unlike</string>
     <string name="outify_playback_widget_description">Fast way to play your favorite tracks</string>
     <string name="homescreen_most_listened_disclaimer">Note, that these data are fetched from Spotify. Outify doesn\'t track your top artists nor tracks and therefore this data shows data retrieved by official Spotify applications.</string>
     <string name="welcome_back">Welcome back,\n%1$s!</string>
@@ -156,7 +157,7 @@
     <string name="cd_clear_query">Clear query</string>
     <string name="cd_scroll_to_current">Scroll to current track</string>
     <string name="cd_album_artwork">Album artwork</string>
-    <string name="widget_no_items">No items to display</string>
+    <string name="widget_no_items">Add songs with \"Add to widget\" in Outify</string>
     <string name="widget_pin">Pin to a widget</string>
     <string name="widget_choose">Choose which home screen widget to add this track to</string>
     <string name="widget_adding">Adding</string>
@@ -199,8 +200,8 @@
     <string name="player_previous_tracks">Previous tracks</string>
     <string name="player_loading_queue">Loading queue…</string>
     <string name="player_queue_empty">The queue is empty</string>
-    <string name="player_ff">FF 15s</string>
-    <string name="player_fr">FR 15s</string>
+    <string name="player_ff">Skip forward</string>
+    <string name="player_fr">Skip back</string>
     <string name="player_play_not_available">Play not available</string>
     <string name="player_unknown_source">Unknown source</string>
     <string name="player_playback_error">plr: %1$s (%2$d): %3$s</string>
@@ -211,22 +212,73 @@
     <string name="queue_activate">Activate queue</string>
     <string name="queue_name">Queue name</string>
     <string name="queue_no_saved">No saved queues yet</string>
-    <string name="queue_tracks_created">%1$d tracks · %2$s</string>
-    <string name="queue_tracks_selected">%1$d tracks selected</string>
+    <plurals name="queue_tracks_created">
+        <item quantity="one">%1$d track · %2$s</item>
+        <item quantity="other">%1$d tracks · %2$s</item>
+    </plurals>
+    <plurals name="queue_tracks_selected">
+        <item quantity="one">%1$d track selected</item>
+        <item quantity="other">%1$d tracks selected</item>
+    </plurals>
     <string name="queue_your_playlists">Your Playlists</string>
-    <string name="count_tracks">%1$d tracks</string>
-    <string name="count_songs">%1$d songs</string>
-    <string name="count_songs_bullet">• %1$d songs</string>
-    <string name="count_liked_songs_bullet">• %1$d liked songs</string>
-    <string name="count_devices">%1$d devices</string>
-    <string name="count_followers">%1$d followers</string>
-    <string name="count_playlists">%1$d playlists</string>
-    <string name="account_song_count">Account • %1$d songs</string>
-    <string name="account_playlist_count">Account • %1$d playlists</string>
-    <string name="artist_liked_song_count">Artist • %1$d liked songs</string>
-    <string name="liked_you_count">You have %1$d liked songs</string>
-    <string name="album_song_count">%1$s • %2$d songs</string>
-    <string name="show_episode_count">%1$s • %2$d episodes</string>
+    <plurals name="playlist_row_tracks">
+        <item quantity="one">Playlist · %1$d track</item>
+        <item quantity="other">Playlist · %1$d tracks</item>
+    </plurals>
+    <string name="toast_queue_failed">Could not add to the queue</string>
+    <string name="player_not_playing">Not playing</string>
+    <plurals name="count_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <plurals name="count_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <plurals name="count_songs_bullet">
+        <item quantity="one">• %1$d song</item>
+        <item quantity="other">• %1$d songs</item>
+    </plurals>
+    <plurals name="count_liked_songs_bullet">
+        <item quantity="one">• %1$d liked song</item>
+        <item quantity="other">• %1$d liked songs</item>
+    </plurals>
+    <plurals name="count_devices">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
+    <plurals name="count_followers">
+        <item quantity="one">%1$d follower</item>
+        <item quantity="other">%1$d followers</item>
+    </plurals>
+    <plurals name="count_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="account_song_count">
+        <item quantity="one">Account • %1$d song</item>
+        <item quantity="other">Account • %1$d songs</item>
+    </plurals>
+    <plurals name="account_playlist_count">
+        <item quantity="one">Account • %1$d playlist</item>
+        <item quantity="other">Account • %1$d playlists</item>
+    </plurals>
+    <plurals name="artist_liked_song_count">
+        <item quantity="one">Artist • %1$d liked song</item>
+        <item quantity="other">Artist • %1$d liked songs</item>
+    </plurals>
+    <plurals name="liked_you_count">
+        <item quantity="one">You have %1$d liked song</item>
+        <item quantity="other">You have %1$d liked songs</item>
+    </plurals>
+    <plurals name="album_song_count">
+        <item quantity="one">%1$s • %2$d song</item>
+        <item quantity="other">%1$s • %2$d songs</item>
+    </plurals>
+    <plurals name="show_episode_count">
+        <item quantity="one">%1$s • %2$d episode</item>
+        <item quantity="other">%1$s • %2$d episodes</item>
+    </plurals>
     <string name="title_with_app">%1$s - Outify</string>
     <string name="playlist_number">Playlist %1$d</string>
     <string name="liked_position">Position #%1$d</string>
@@ -330,6 +382,7 @@
     <string name="folder_color">Folder color</string>
     <string name="folder_move">Move to folder</string>
     <string name="folder_no_folder">No folder (unorganized)</string>
+    <string name="folder_edit">Edit folder</string>
     <string name="folder_delete">Delete folder</string>
     <string name="folder_delete_confirm">Are you sure you want to delete \"%1$s\"? Playlists inside will remain intact but unorganized.</string>
     <string name="playlist_name">Name</string>
@@ -387,6 +440,9 @@
     <string name="settings_gesture_row_desc">Right swipe to play next, left swipe to delete</string>
     <string name="settings_gesture_quick_action_desc">Quick action on track row</string>
     <string name="settings_reset_prefs_desc">Reset preferences</string>
+    <string name="settings_open_links">Open Spotify links in Outify</string>
+    <string name="settings_open_links_on">On: tapped links open here</string>
+    <string name="settings_open_links_off">Off: tap, then allow the links Android lists under \"Add link\"</string>
     <string name="settings_screenshot_mode">Screenshot mode</string>
     <string name="settings_screenshot_mode_desc">Replace your username and profile picture with Developer and a D avatar</string>
     <string name="screenshot_mode_username" translatable="false">Developer</string>
@@ -610,9 +666,18 @@
     <string name="search_library_albums">Search albums...</string>
     <string name="search_library_shows">Search shows...</string>
     <string name="search_library_episodes">Search episodes...</string>
-    <string name="account_album_count">Account • %1$d albums</string>
-    <string name="account_show_count">Account • %1$d shows</string>
-    <string name="account_episode_count">Account • %1$d episodes</string>
+    <plurals name="account_album_count">
+        <item quantity="one">Account • %1$d album</item>
+        <item quantity="other">Account • %1$d albums</item>
+    </plurals>
+    <plurals name="account_show_count">
+        <item quantity="one">Account • %1$d show</item>
+        <item quantity="other">Account • %1$d shows</item>
+    </plurals>
+    <plurals name="account_episode_count">
+        <item quantity="one">Account • %1$d episode</item>
+        <item quantity="other">Account • %1$d episodes</item>
+    </plurals>
     <string name="widget_slot_one_track">1 track</string>
     <string name="time_just_now">just now</string>
     <string name="time_minutes_ago">%1$dm ago</string>
@@ -731,9 +796,15 @@
     <string name="offline_status_wifi">Waiting for Wi-Fi</string>
     <string name="offline_status_charging">Waiting for a charger</string>
     <string name="offline_status_blocked">Stopped: %s</string>
-    <string name="offline_status_running">%d songs left</string>
+    <plurals name="offline_status_running">
+        <item quantity="one">%d song left</item>
+        <item quantity="other">%d songs left</item>
+    </plurals>
     <string name="offline_status_preparing">Getting ready…</string>
-    <string name="offline_status_waiting">%d songs waiting</string>
+    <plurals name="offline_status_waiting">
+        <item quantity="one">%d song waiting</item>
+        <item quantity="other">%d songs waiting</item>
+    </plurals>
     <string name="offline_status_empty">Nothing downloaded yet</string>
     <string name="offline_status_done">Everything is downloaded</string>
     <string name="offline_resume">Resume</string>
@@ -774,7 +845,10 @@
     <string name="settings_smart_shuffle">Smart shuffle</string>
     <string name="settings_smart_shuffle_desc">For downloaded music: shuffle spreads out songs by the same artist and saves recently heard songs for later</string>
     <string name="search_section_profiles">Profiles</string>
-    <string name="search_profile_followers">%1$d followers</string>
+    <plurals name="search_profile_followers">
+        <item quantity="one">%1$d follower</item>
+        <item quantity="other">%1$d followers</item>
+    </plurals>
     <string name="recap_title">Your recap</string>
     <string name="recap_teaser">Your top artists, songs and listening time</string>
     <string name="recap_this_year">This year</string>
@@ -822,4 +896,10 @@
     <string name="reset_gestures_text">Your custom swipe gestures are replaced by the default ones.</string>
     <string name="clear_history_title">Clear search history?</string>
     <string name="clear_history_text">All saved searches are removed.</string>
+    <string name="playlist_public_on">Shown on your profile</string>
+    <string name="playlist_public_off">Not shown on your profile</string>
+    <string name="toast_added_to_playlist">Added to %1$s</string>
+    <string name="toast_removed_from_playlist">Removed from %1$s</string>
+    <string name="toast_playlist_failed">Could not change %1$s</string>
+    <string name="debug_share_logs">Share log files</string>
 </resources>

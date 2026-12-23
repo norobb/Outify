@@ -1,5 +1,8 @@
 package cc.tomko.outify.ui.components.navigation
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.serialization.Serializable
@@ -7,6 +10,14 @@ import kotlinx.serialization.Serializable
 /** A tap on the bottom bar tab that is already shown (e.g. Search clears its query). */
 object TabReselect {
     val events = MutableSharedFlow<NavKey>(extraBufferCapacity = 1)
+}
+
+/** Another tap on the tab that is shown takes its list back to the top. */
+@Composable
+fun ScrollToTopOnReselect(route: NavKey, listState: LazyListState) {
+    LaunchedEffect(route, listState) {
+        TabReselect.events.collect { if (it == route) listState.animateScrollToItem(0) }
+    }
 }
 
 @Serializable

@@ -37,6 +37,10 @@ interface PlaylistDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlaylist(entity: PlaylistEntity)
 
+    /** Unlike [upsertPlaylist], which replaces the row, this keeps the cover, the owner and the songs. */
+    @Query("UPDATE playlists SET name = :name, description = :description, isCollaborative = :isCollaborative WHERE id = :id")
+    suspend fun updateDetails(id: String, name: String, description: String, isCollaborative: Boolean)
+
     @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId")
     suspend fun deleteItems(playlistId: String)
 

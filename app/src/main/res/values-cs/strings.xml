@@ -14,6 +14,7 @@
     <string name="start_radio">Spustit rádio</string>
     <string name="repeat_mode_all">Opakovat všechny</string>
     <string name="like">Oblíbené</string>
+    <string name="unlike">Odebrat z oblíbených</string>
     <string name="outify_playback_widget_description">Rychlý způsob jak přehrát oblibené písně</string>
     <string name="homescreen_most_listened_disclaimer">Data jsou získané ze Spotify. Outify nesleduje Vaše nehranější skladby a interprety, tímpadem tyto data jsou zaznamenány oficiálními Spotify aplikacemi.</string>
     <string name="welcome_back">Vítej zpět,\n%1$s!</string>

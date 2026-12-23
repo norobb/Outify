@@ -91,7 +91,7 @@ class RecommendationsWidget : GlanceAppWidget() {
             pick.cover,
             modifier = GlanceModifier.padding(end = 4.dp)
                 .cornerRadius(android.R.dimen.system_app_widget_inner_radius)
-                .clickable { spirc.load(OutifyUri.fromUriString(pick.uri)) },
+                .clickable { spirc.runWhenUsable("widget") { spirc.load(OutifyUri.fromUriString(pick.uri)) } },
             size = 72.dp
         )
     }

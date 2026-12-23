@@ -48,6 +48,7 @@ import jakarta.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @UnstableApi
@@ -62,6 +63,7 @@ class MediaLibrarySessionCallback @Inject constructor(
     private val albumHelper: AlbumMetadataHelper,
     private val playlistHelper: PlaylistMetadataHelper,
     private val likedDao: LikedDao,
+    private val settings: cc.tomko.outify.data.repository.SettingsRepository,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -95,7 +97,7 @@ class MediaLibrarySessionCallback @Inject constructor(
         isForPlayback: Boolean
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
         scope.launch {
-            spircController.restart()
+            if (settings.keepalive.first()) spircController.restart()
         }
         return super.onPlaybackResumption(mediaSession, controller, isForPlayback)
     }

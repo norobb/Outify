@@ -37,7 +37,4 @@ internal object JamNative : JamBackend {
         joinModeRust: String,
         callback: JamRequestCallback
     ): Boolean
-
-    /** Extracts the Jam session token from a Spotify social-session invite link. */
-    external fun extractToken(link: String): String?
 }

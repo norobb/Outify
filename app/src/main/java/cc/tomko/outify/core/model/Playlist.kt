@@ -46,6 +46,12 @@ data class Playlist(
     val diff: PlaylistDiff? = null
 )
 
+/** Spotify sends descriptions as HTML: `&#x27;`, links. */
+val PlaylistAttributes.plainDescription: String
+    get() = if ('&' in description || '<' in description)
+        android.text.Html.fromHtml(description, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
+    else description
+
 @Serializable
 data class PlaylistAttributes(
     val name: String,
@@ -182,9 +188,9 @@ suspend fun Playlist.getCover(metadata: Metadata, size: CoverSize = CoverSize.ME
         return ALBUM_COVER_URL + attributes.pictureId
     }
 
-    // Getting based on the first track
-    val trackId: String = contents.firstOrNull()?.id ?: return null
-    val cover = metadata.getAlbumCoverByTrackId(trackId, size) ?: return null
+    // The first song with artwork: songs Spotify has removed have none.
+    val cover = contents.take(5).firstNotNullOfOrNull { metadata.getAlbumCoverByTrackId(it.id, size) }
+        ?: return null
 
     return ALBUM_COVER_URL + cover.uri
 }

@@ -60,6 +60,8 @@ data class ConnectCommand(
     val action: String,
     val value: Long? = null,
     val play: ConnectPlay? = null,
+    /** Everything that plays next, in order, for "set_queue". */
+    val queue: List<String>? = null,
 )
 
 sealed interface PlaybackRoute {
@@ -90,6 +92,22 @@ fun ConnectPlayback.withSoloist(playing: Boolean?, positionMs: Long?, uri: Strin
         positionMs = positionMs ?: if (newSong) 0 else this.positionMs,
         sampledAtMs = if (positionMs != null || newSong) nowMs else sampledAtMs,
         buffering = false,
+    )
+}
+
+/** Where Soloist said it was, and when. Null position: a new song, not reported yet. */
+data class SoloistPosition(val positionMs: Long?, val atMs: Long)
+
+/**
+ * The sample while Soloist's audio plays at [speed]: Spotify does not know about it and counts on
+ * at normal speed, so the position comes from Soloist's own last report.
+ */
+fun ConnectPlayback.atSoloistSpeed(speed: Float, last: SoloistPosition?, nowMs: Long): ConnectPlayback {
+    val from = last?.positionMs ?: return copy(speed = speed.toDouble())
+    val position = from + if (playing) ((nowMs - last.atMs) * speed).toLong() else 0
+    return copy(
+        speed = speed.toDouble(), sampledAtMs = nowMs,
+        positionMs = if (durationMs > 0) position.coerceIn(0, durationMs) else position,
     )
 }
 

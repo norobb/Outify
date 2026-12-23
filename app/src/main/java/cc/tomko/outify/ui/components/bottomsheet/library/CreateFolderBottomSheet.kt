@@ -56,7 +56,7 @@ fun CreateFolderBottomSheet(
     initialColor: Color = Color(0xFF1DB954),
     folderId: String? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
     val isEditMode = folderId != null
 

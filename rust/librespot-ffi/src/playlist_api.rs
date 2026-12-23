@@ -4,7 +4,7 @@ use crate::{
     native_request,
 };
 use http::Method;
-use librespot_core::{Error, Session, SpotifyId, SpotifyUri};
+use librespot_core::{Error, Session, SpotifyId, SpotifyUri, error::ErrorKind};
 use librespot_protocol::playlist4_external::{
     Add, ChangeInfo, CreateListReply, Delta, Item, ItemAttributes, ItemAttributesPartialState,
     ListAttributeKind, ListAttributes, ListAttributesPartialState, ListChanges, Op, OpList, Rem,
@@ -12,7 +12,7 @@ use librespot_protocol::playlist4_external::{
     source_info::Client,
 };
 use protobuf::{Message, MessageField};
-use std::collections::HashSet;
+use std::{collections::HashSet, time::Duration};
 
 const PAGE: usize = 1000;
 
@@ -150,6 +150,40 @@ fn add(uris: &[String]) -> Op {
     op
 }
 
+fn add_with_visibility(uri: &str, public: bool) -> Op {
+    let mut op = add(&[uri.to_owned()]);
+    let mut attributes = ItemAttributes::new();
+    attributes.set_public(public);
+    op.add.mut_or_insert_default().items[0].attributes = MessageField::some(attributes);
+    op
+}
+
+fn set_visibility(index: usize, public: bool) -> Op {
+    let mut values = ItemAttributes::new();
+    values.set_public(public);
+    let mut state = ItemAttributesPartialState::new();
+    state.values = MessageField::some(values);
+    let mut update = UpdateItemAttributes::new();
+    update.set_index(index as i32);
+    update.new_attributes = MessageField::some(state);
+    let mut op = Op::new();
+    op.set_kind(Kind::UPDATE_ITEM_ATTRIBUTES);
+    op.update_item_attributes = MessageField::some(update);
+    op
+}
+
+/// What is left to do for a new playlist to be in the library with the wanted visibility.
+fn enter_library(content: &SelectedListContent, uri: &str, public: bool) -> Vec<Op> {
+    let items = &content.contents.items;
+    match items.iter().position(|item| playlist_uri(item.uri()).is_ok_and(|it| it == uri)) {
+        None => vec![add_with_visibility(uri, public)],
+        Some(index) if items[index].attributes.public() != public => {
+            vec![set_visibility(index, public)]
+        }
+        Some(_) => vec![],
+    }
+}
+
 /// Remove every requested occurrence, backwards so duplicate URIs keep correct indices.
 fn removals(content: &SelectedListContent, wanted: &HashSet<String>) -> Vec<Op> {
     content
@@ -192,7 +226,9 @@ async fn edit(
     )
     .await?;
     let reply = SelectedListContent::parse_from_bytes(&raw)?;
-    if reply.multiple_heads() || reply.changes_require_resync() {
+    // `changes_require_resync` only asks for a fresh local copy, and we keep none: seen on
+    // real edits that Spotify had applied.
+    if reply.multiple_heads() {
         return Err(Error::unavailable(
             "playlist revision conflict; refresh and retry",
         ));
@@ -307,6 +343,23 @@ fn validate_attributes(name: &str, public: bool, collaborative: bool) -> Result<
     Ok(())
 }
 
+fn rootlist_index(content: &SelectedListContent, id: &str) -> Result<usize, Error> {
+    let uri = format!("spotify:playlist:{id}");
+    content
+        .contents
+        .items
+        .iter()
+        .position(|item| playlist_uri(item.uri()).ok().as_ref() == Some(&uri))
+        .ok_or_else(|| Error::failed_precondition("playlist is not in your library"))
+}
+
+/// Whether the playlist shows on the user's profile. Only the rootlist knows.
+pub async fn is_public(session: &Session, id: &str) -> Result<bool, Error> {
+    let content = rootlist(session).await?;
+    let index = rootlist_index(&content, &playlist_id(id)?)?;
+    Ok(content.contents.items[index].attributes.public())
+}
+
 async fn visibility(
     session: &Session,
     expected: &CollectionSession,
@@ -315,24 +368,8 @@ async fn visibility(
 ) -> Result<(), Error> {
     let path = rootlist_path(expected);
     let content = snapshot(session, expected, &path).await?;
-    let uri = format!("spotify:playlist:{id}");
-    let index = content
-        .contents
-        .items
-        .iter()
-        .position(|item| playlist_uri(item.uri()).ok().as_ref() == Some(&uri))
-        .ok_or_else(|| Error::failed_precondition("playlist is not in your library"))?;
-    let mut values = ItemAttributes::new();
-    values.set_public(public);
-    let mut state = ItemAttributesPartialState::new();
-    state.values = MessageField::some(values);
-    let mut update = UpdateItemAttributes::new();
-    update.set_index(index as i32);
-    update.new_attributes = MessageField::some(state);
-    let mut op = Op::new();
-    op.set_kind(Kind::UPDATE_ITEM_ATTRIBUTES);
-    op.update_item_attributes = MessageField::some(update);
-    edit(session, expected, &path, &content, vec![op]).await
+    let index = rootlist_index(&content, id)?;
+    edit(session, expected, &path, &content, vec![set_visibility(index, public)]).await
 }
 
 pub async fn create(
@@ -350,10 +387,22 @@ pub async fn create(
     let raw = post(session, &expected, "/playlist/v2/playlist", &ops).await?;
     let reply = CreateListReply::parse_from_bytes(&raw)?;
     let uri = playlist_uri(reply.uri())?;
-    set_saved(session, &[uri.clone()], true).await?;
-    let id = uri.trim_start_matches("spotify:playlist:").to_owned();
-    visibility(session, &expected, &id, public).await?;
-    Ok(id)
+    // Spotify can touch the rootlist itself while it creates the playlist, so our edit may
+    // meet a revision conflict: read again, and only change what is still missing.
+    let path = rootlist_path(&expected);
+    let mut attempt = 0;
+    loop {
+        let content = snapshot(session, &expected, &path).await?;
+        let ops = enter_library(&content, &uri, public);
+        match edit(session, &expected, &path, &content, ops).await {
+            Err(e) if e.kind == ErrorKind::Unavailable && attempt < 4 => {
+                attempt += 1;
+                tokio::time::sleep(Duration::from_millis(400 * attempt)).await;
+            }
+            result => break result?,
+        }
+    }
+    Ok(uri.trim_start_matches("spotify:playlist:").to_owned())
 }
 
 pub async fn modify(
@@ -388,6 +437,27 @@ pub async fn modify(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_playlist_enters_the_library_once_with_its_visibility() {
+        let new = uri("playlist", 7);
+        let mut content = SelectedListContent::new();
+        content.contents.mut_or_insert_default().items = vec![item(&uri("playlist", 1))];
+
+        let ops = enter_library(&content, &new, false);
+        assert_eq!(ops.len(), 1);
+        assert_eq!(ops[0].add.items[0].uri(), new);
+        assert_eq!(ops[0].add.items[0].attributes.public, Some(false));
+
+        // Spotify put it there itself, as public: only the visibility is left to change.
+        let mut entry = item(&new);
+        entry.attributes.mut_or_insert_default().set_public(true);
+        content.contents.mut_or_insert_default().items.insert(0, entry);
+        let ops = enter_library(&content, &new, false);
+        assert_eq!(ops.len(), 1);
+        assert_eq!(ops[0].update_item_attributes.index(), 0);
+        assert!(enter_library(&content, &new, true).is_empty());
+    }
     use std::collections::VecDeque;
 
     fn uri(kind: &str, value: u8) -> String {

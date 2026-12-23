@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="play_liked"
+        android:enabled="true"
+        android:icon="@drawable/media3_icon_heart_filled"
+        android:shortcutShortLabel="@string/common_play_liked_tracks">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="cc.tomko.outify.ShortcutPlayActivity"
+            android:targetPackage="cc.tomko.outify.debug" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="outify://search"
+            android:targetClass="cc.tomko.outify.MainActivity"
+            android:targetPackage="cc.tomko.outify.debug" />
+    </shortcut>
+</shortcuts>

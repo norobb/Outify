@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Queue
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +64,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PlaylistInfoBottomSheet(
     playlist: Playlist,
+    isLiked: Boolean,
     artworkUrl: String?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -142,7 +145,7 @@ fun PlaylistInfoBottomSheet(
                     )
 
                     Text(
-                        text = stringResource(R.string.count_tracks, playlist.length),
+                        text = pluralStringResource(R.plurals.count_tracks, playlist.length, playlist.length),
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         ),
@@ -160,8 +163,8 @@ fun PlaylistInfoBottomSheet(
                         modifier = Modifier.size(44.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Favorite,
-                            contentDescription = stringResource(R.string.like),
+                            imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = stringResource(if (isLiked) R.string.unlike else R.string.like),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }

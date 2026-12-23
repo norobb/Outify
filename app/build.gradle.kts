@@ -26,7 +26,7 @@ ksp {
 
 val majorVersion = 2
 val minorVersion = 4
-val patchVersion = 3
+val patchVersion = 4
 
 extensions.configure<ApplicationExtension>("android") {
     compileSdk = 37
@@ -105,6 +105,9 @@ extensions.configure<ApplicationExtension>("android") {
         }
 
         debug {
+            // Installs next to the release, with its own data, name and login
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
             isMinifyEnabled = false
             isShrinkResources = false
             isDebuggable = true

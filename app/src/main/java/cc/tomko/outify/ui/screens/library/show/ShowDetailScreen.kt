@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +71,7 @@ import cc.tomko.outify.fabBottomPadding
 import cc.tomko.outify.ui.components.AlbumDetailSkeleton
 import cc.tomko.outify.ui.components.ArtworkBackground
 import cc.tomko.outify.ui.components.CollapsingHeader
+import cc.tomko.outify.ui.components.CollapsingHeaderTitle
 import cc.tomko.outify.ui.components.ErrorScreen
 import cc.tomko.outify.ui.components.rememberCollapsingHeaderState
 import cc.tomko.outify.ui.components.rows.SwipeableEpisodeRowConfigured
@@ -207,6 +209,7 @@ fun SharedTransitionScope.ShowDetailScreen(
                         val episode = episodes[index]
                         SwipeableEpisodeRowConfigured(
                             episode = episode,
+                            withShowName = false,
                             isLoaded = currentAudio?.uri == episode.uri,
                             isPlaybackPlaying = isPlaybackPlaying,
                             isLiked = episode.id in likedEpisodeIds,
@@ -248,15 +251,12 @@ fun SharedTransitionScope.ShowDetailScreen(
                         )
                     },
                     titleContent = {
-                        Text(
-                            text = show.name,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                        CollapsingHeaderTitle(show.name, collapsingState.collapseFraction)
 
                         Text(
-                            text = stringResource(
-                                R.string.show_episode_count,
+                            text = pluralStringResource(
+                                R.plurals.show_episode_count,
+                                totalEpisodes,
                                 show.publisher,
                                 totalEpisodes
                             ),

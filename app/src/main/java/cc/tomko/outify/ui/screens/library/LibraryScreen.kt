@@ -74,7 +74,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavBackStack
@@ -150,6 +153,7 @@ fun SharedTransitionScope.LibraryScreen(
     val density = LocalDensity.current
     var searchQuery by remember { mutableStateOf("") }
     val lazyListState = rememberLazyListState()
+    cc.tomko.outify.ui.components.navigation.ScrollToTopOnReselect(cc.tomko.outify.ui.components.navigation.Route.LibraryScreen, lazyListState)
     val collapsingState = rememberCollapsingHeaderState()
 
     val atTop by remember {
@@ -514,23 +518,27 @@ fun SharedTransitionScope.LibraryScreen(
                 )
                 Text(
                     text = when (selectedTab) {
-                        LibraryTab.Playlists -> stringResource(
-                            R.string.account_playlist_count,
+                        LibraryTab.Playlists -> pluralStringResource(
+                            R.plurals.account_playlist_count,
+                            libraryState.playlists.count(),
                             libraryState.playlists.count()
                         )
 
-                        LibraryTab.Albums -> stringResource(
-                            R.string.account_album_count,
+                        LibraryTab.Albums -> pluralStringResource(
+                            R.plurals.account_album_count,
+                            libraryState.albums.count(),
                             libraryState.albums.count()
                         )
 
-                        LibraryTab.Shows -> stringResource(
-                            R.string.account_show_count,
+                        LibraryTab.Shows -> pluralStringResource(
+                            R.plurals.account_show_count,
+                            libraryState.shows.count(),
                             libraryState.shows.count()
                         )
 
-                        LibraryTab.Episodes -> stringResource(
-                            R.string.account_episode_count,
+                        LibraryTab.Episodes -> pluralStringResource(
+                            R.plurals.account_episode_count,
+                            libraryState.episodes.count(),
                             libraryState.episodes.count()
                         )
                     },
@@ -826,7 +834,7 @@ private fun FolderHeaderContent(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                stringResource(R.string.count_playlists, folder.playlistIds.size),
+                pluralStringResource(R.plurals.count_playlists, folder.playlistIds.size, folder.playlistIds.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -835,7 +843,7 @@ private fun FolderHeaderContent(
         IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
             Icon(
                 Icons.Default.Edit,
-                "Edit location",
+                stringResource(R.string.folder_edit),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
@@ -844,7 +852,7 @@ private fun FolderHeaderContent(
         IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
             Icon(
                 Icons.Default.Delete,
-                "Remove row",
+                stringResource(R.string.folder_delete),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(20.dp)
             )
@@ -902,6 +910,7 @@ private fun PlaylistRowContent(
                                 artworkUrl = author.imageUrl,
                                 modifier = Modifier
                                     .size(24.dp)
+                                    .semantics { contentDescription = author.name.orEmpty() }
                                     .clickable { backStack.add(Route.ProfileScreen(author.uri)) },
                             )
                         }
@@ -916,7 +925,7 @@ private fun PlaylistRowContent(
         ) {
             Icon(
                 Icons.Default.CreateNewFolder,
-                "Reorganize item",
+                stringResource(R.string.folder_move),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )

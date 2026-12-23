@@ -12,6 +12,7 @@ import cc.tomko.outify.core.SpClient
 import cc.tomko.outify.core.spirc.SpircController
 import cc.tomko.outify.data.metadata.NativeErrorHandler
 import cc.tomko.outify.data.repository.CollectionSyncCoordinator
+import cc.tomko.outify.data.repository.LikedRepository
 import cc.tomko.outify.data.repository.SettingsRepository
 import cc.tomko.outify.services.OAuthService
 import cc.tomko.outify.ui.GlobalPopupController
@@ -35,6 +36,7 @@ class SettingsViewModel @Inject constructor(
     private val serverManager: AuthCallbackServerManager,
     private val spircController: SpircController,
     private val collectionSync: CollectionSyncCoordinator,
+    private val likedRepository: LikedRepository,
 ) : ViewModel() {
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
@@ -89,6 +91,7 @@ class SettingsViewModel @Inject constructor(
         authManager.logout()
         _isLoggedIn.value = false
         viewModelScope.launch {
+            likedRepository.forgetCollectionOwner()
             settingsRepository.removeUserProfile()
             AuthStateEventBus.emitPlaybackLoggedOut()
         }

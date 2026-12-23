@@ -225,7 +225,7 @@ fun <T> DropdownPreferenceEntry(
                     onValueChange = {},
                     readOnly = true,
                     enabled = isEnabled,
-                    singleLine = true,
+                    maxLines = 3,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     trailingIcon = {
                         Icon(

@@ -233,7 +233,14 @@ class Metadata @Inject constructor(
         const val TYPE_PLAYLIST = "playlist"
         const val TYPE_ALBUM = "album"
         const val TYPE_ARTIST = "artist"
+        const val TYPE_SHOW = "show"
+        const val TYPE_EPISODE = "episode"
     }
+
+    /** The last known saved items, for the library without network. */
+    suspend fun cachedSaved(type: String): List<String> = likedItemsDao.getUrisByType(type)
+
+    suspend fun cacheSaved(type: String, uris: List<String>) = likedItemsDao.replaceType(type, uris)
 
     suspend fun isLikedPlaylist(uri: String): Boolean = likedItemsDao.contains(uri)
 
@@ -261,11 +268,10 @@ class Metadata @Inject constructor(
         return try {
             val uris = getPlaylistUris()
 
-            likedItemsDao.clearAll()
-            uris.forEach { uri ->
-                val uri = uri.substringAfterLast(":").let { "spotify:playlist:$it" }
-                likedItemsDao.insert(LikedItemsEntity(uri, TYPE_PLAYLIST))
-            }
+            likedItemsDao.replaceType(
+                TYPE_PLAYLIST,
+                uris.map { "spotify:playlist:" + it.substringAfterLast(":") },
+            )
             uris
         } catch (e: Exception) {
             NativeErrorHandler.handleError(

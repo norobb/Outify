@@ -1,7 +1,9 @@
 package cc.tomko.outify.ui.viewmodel.bottomsheet
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cc.tomko.outify.R
 import cc.tomko.outify.core.SpClient
 import cc.tomko.outify.core.model.CoverSize
 import cc.tomko.outify.core.model.Playlist
@@ -15,11 +17,12 @@ import cc.tomko.outify.data.database.playlist.canModify
 import cc.tomko.outify.data.database.playlist.toDomain
 import cc.tomko.outify.data.metadata.Metadata
 import cc.tomko.outify.data.repository.CollectionSessionState
+import cc.tomko.outify.ui.notifications.InAppNotificationController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -34,20 +37,15 @@ class AddToPlaylistViewModel @Inject constructor(
     private val spClient: SpClient,
     private val metadata: Metadata,
     private val collectionSessions: CollectionSessionState,
+    @param:ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val mutationMutex = Mutex()
-    private val usernameFlow = flow {
-        emit(spClient.username() ?: "no-username")
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        ""
-    )
-
     private val playlistsWithArtwork = playlistDao.getPlaylistsWithItemsFlow()
-        .combine(usernameFlow) { playlists, username ->
+        .combine(metadata.observeLikedPlaylistUris()) { playlists, library ->
+            // The table also keeps every playlist ever opened, and deleted ones
+            val ids = library.map { it.substringAfterLast(":") }.toSet()
             playlists
-                .filter { it.canEditItems() }
+                .filter { it.playlist.id in ids && it.canEditItems() }
                 .map { entity ->
                     val playlist = entity.toDomain()
                     val artwork = playlist.getCover(metadata, CoverSize.MEDIUM)
@@ -72,6 +70,7 @@ class AddToPlaylistViewModel @Inject constructor(
                     spClient.addToPlaylist(playlist.id, trackUris.toTypedArray())
                 }
                 collectionSessions.ensureCurrent(lease)
+                report(success, R.string.toast_added_to_playlist, playlist)
                 if (!success) return@withLock
                 val maxPosition = playlistDao.getMaxPosition(playlist.id)
 
@@ -104,6 +103,7 @@ class AddToPlaylistViewModel @Inject constructor(
                     spClient.deleteFromPlaylist(playlist.id, trackUris.toTypedArray())
                 }
                 collectionSessions.ensureCurrent(lease)
+                report(success, R.string.toast_removed_from_playlist, playlist)
                 if (success) playlistDao.deleteItemsByUris(playlist.id, trackUris)
             }
         }
@@ -112,6 +112,11 @@ class AddToPlaylistViewModel @Inject constructor(
     fun removeTrackFromPlaylist(track: Track, playlist: Playlist) {
         removeFromPlaylist(listOf(track), playlist)
     }
+
+    private fun report(success: Boolean, done: Int, playlist: Playlist) = InAppNotificationController.show(
+        context.getString(if (success) done else R.string.toast_playlist_failed, playlist.attributes.name),
+        durationMillis = 2000L,
+    )
 
     data class PlaylistUi(
         val playlist: Playlist,

@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -95,6 +96,7 @@ fun SharedTransitionScope.LikedScreen(
 ) {
     val spirc = viewModel.spirc
     val tracks by viewModel.likedTracks.collectAsState()
+    cc.tomko.outify.ui.components.navigation.ScrollToTopOnReselect(cc.tomko.outify.ui.components.navigation.Route.LikedScreen(), listState)
 
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -306,7 +308,7 @@ fun SharedTransitionScope.LikedScreen(
                 )
 
                 Text(
-                    text = stringResource(R.string.account_song_count, totalCount),
+                    text = pluralStringResource(R.plurals.account_song_count, totalCount, totalCount),
                     style = MaterialTheme.typography.bodyMedium
                 )
             },

@@ -59,7 +59,8 @@ class PlaylistMetadataHelper @Inject constructor(
                 }
 
                 withContext(Dispatchers.Default) {
-                    json.decodeFromString<Playlist>(raw.toString())
+                    // Spotify still sends spotify:user:x:playlist:id; everything else here compares the short form
+                    json.decodeFromString<Playlist>(raw.toString()).copy(uri = "spotify:playlist:$playlistId")
                 }
             } catch (e: RateLimitException) {
                 Log.w("Metadata", "getPlaylistMetadata: rate-limited for $uri, giving up", e)

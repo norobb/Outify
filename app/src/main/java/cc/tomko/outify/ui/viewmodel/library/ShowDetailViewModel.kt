@@ -242,7 +242,9 @@ class ShowDetailViewModel @Inject constructor(
                     metadata.getEpisodeMetadata(nextUris)
                 }
 
-                val combined = state.episodes + nextPage
+                if (_uiState.value.show?.uri != show.uri) return@launch // another show was opened
+                // Not state.episodes: their play states may have arrived in the meantime.
+                val combined = _uiState.value.episodes + nextPage
                 val newState = _uiState.value.copy(
                     episodes = combined,
                     isLoadingMore = false,
@@ -286,7 +288,9 @@ class ShowDetailViewModel @Inject constructor(
                     }
                 }
             }
-            _uiState.update { it.copy(episodes = updated) }
+            // Slow (one request per episode): another show or more pages may be there by now.
+            val byId = updated.associateBy { it.id }
+            _uiState.update { state -> state.copy(episodes = state.episodes.map { byId[it.id] ?: it }) }
             saveState(_uiState.value)
         }
     }

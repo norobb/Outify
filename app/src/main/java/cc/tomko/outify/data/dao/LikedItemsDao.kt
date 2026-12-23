@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import cc.tomko.outify.data.database.LikedItemsEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -27,6 +28,13 @@ interface LikedItemsDao {
     @Query("DELETE FROM liked_items WHERE uri = :uri")
     suspend fun delete(uri: String)
 
-    @Query("DELETE FROM liked_items")
-    suspend fun clearAll()
+    @Query("DELETE FROM liked_items WHERE type = :type")
+    suspend fun deleteByType(type: String)
+
+    /** In one transaction, so observers never see the list half empty. */
+    @Transaction
+    suspend fun replaceType(type: String, uris: List<String>) {
+        deleteByType(type)
+        uris.forEach { insert(LikedItemsEntity(it, type)) }
+    }
 }

@@ -253,8 +253,9 @@ private fun SavedQueueRow(
                         MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = stringResource(
-                        R.string.queue_tracks_created,
+                    text = pluralStringResource(
+                        R.plurals.queue_tracks_created,
+                        queue.trackUris.size,
                         queue.trackUris.size,
                         relativeTime(queue.createdAt)
                     ),

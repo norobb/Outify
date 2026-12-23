@@ -118,6 +118,16 @@ class OfflinePlayback @Inject constructor(
         if (trackUri != null && list.none { it.uri == trackUri }) {
             list = offline.playableTrack(trackUri)?.let { listOf(it) } ?: list
         }
+        return start(list, trackUri, shuffle)
+    }
+
+    /** Plays those of [uris] that are downloaded, in this order. Returns false when none is. */
+    suspend fun playTracks(uris: List<String>): Boolean =
+        start(uris.mapNotNull { offline.playableTrack(it) }, null, shuffle = false)
+
+    fun isDownloaded(trackUri: String): Boolean = offline.isDownloaded(trackUri)
+
+    private suspend fun start(list: List<OfflineItem>, trackUri: String?, shuffle: Boolean): Boolean {
         if (list.isEmpty()) return false
         recent = runCatching {
             taste.recentTrackUris(System.currentTimeMillis() - java.util.concurrent.TimeUnit.DAYS.toMillis(3))
@@ -273,18 +283,40 @@ class OfflinePlayback @Inject constructor(
     }
 
     /** What plays next, in playing order (shuffle included). */
-    suspend fun upcoming(limit: Int = 50): List<QueueTrackDto> = withContext(Dispatchers.Main.immediate) {
+    suspend fun upcoming(): List<QueueTrackDto> = withContext(Dispatchers.Main.immediate) {
         val exo = player ?: return@withContext emptyList()
+        around(exo, next = true).take(UPCOMING_LIMIT).map { QueueTrackDto(it.mediaId, false) }
+    }
+
+    /** The items after or before the current one, in playing order. */
+    private fun around(exo: ExoPlayer, next: Boolean): List<MediaItem> {
         val timeline = exo.currentTimeline
-        if (timeline.isEmpty) return@withContext emptyList()
-        val out = ArrayList<QueueTrackDto>()
-        var index = exo.currentMediaItemIndex
-        while (out.size < limit) {
-            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, exo.shuffleModeEnabled)
-            if (index == C.INDEX_UNSET) break
-            exo.getMediaItemAt(index).mediaId.let { out += QueueTrackDto(it, false) }
-        }
-        out
+        if (timeline.isEmpty) return emptyList()
+        val shuffled = exo.shuffleModeEnabled
+        return generateSequence(exo.currentMediaItemIndex) { index ->
+            val step = if (next) timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffled)
+            else timeline.getPreviousWindowIndex(index, Player.REPEAT_MODE_OFF, shuffled)
+            step.takeIf { it != C.INDEX_UNSET }
+        }.drop(1).map(exo::getMediaItemAt).toList().let { if (next) it else it.reversed() }
+    }
+
+    /** Replaces what [upcoming] showed; the tracks beyond its limit stay behind [uris]. */
+    fun setUpcoming(uris: List<String>): Boolean = onPlayer { exo ->
+        val before = around(exo, next = false)
+        val after = uris.mapNotNull { uri ->
+            items[uri]?.let { MediaItem.Builder().setMediaId(it.uri).setUri(Uri.fromFile(it.file)).build() }
+        } + around(exo, next = true).drop(UPCOMING_LIMIT)
+        val current = exo.currentMediaItemIndex
+        exo.removeMediaItems(current + 1, exo.mediaItemCount)
+        exo.removeMediaItems(0, current)
+        exo.addMediaItems(0, before)
+        exo.addMediaItems(after)
+        // The list is in playing order now, so shuffle has to walk it straight.
+        exo.setShuffleOrder(
+            androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(
+                IntArray(before.size + 1 + after.size) { it }, kotlin.random.Random.nextLong()
+            )
+        )
     }
 
     /** Hands the player back to Spotify (online playback starts) or stops. Any thread. */
@@ -315,5 +347,6 @@ class OfflinePlayback @Inject constructor(
 
     companion object {
         private const val TAG = "OfflinePlayback"
+        private const val UPCOMING_LIMIT = 50
     }
 }

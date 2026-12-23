@@ -55,6 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -245,6 +246,17 @@ class PlaybackService : MediaLibraryService(),
 
         // Player acquires focus only for local output, never for a remote media session.
 
+        // A like made in the app changes the notification's button too.
+        scope.launch {
+            playbackStateHolder.state.map { it.currentAudio }.distinctUntilChanged().collectLatest { audio ->
+                if (audio != null) {
+                    val liked = if (audio.isTrack()) likedDao.observeIsTrackLiked(audio.id)
+                    else likedDao.observeIsEpisodeLiked(audio.id)
+                    liked.distinctUntilChanged().collect { updateNotification() }
+                }
+            }
+        }
+
         scope.launch {
             combine(
                 playbackStateHolder.state.map {
@@ -392,7 +404,7 @@ class PlaybackService : MediaLibraryService(),
                         false -> CommandButton.ICON_HEART_UNFILLED
                     }
                 )
-                    .setDisplayName(getString(R.string.like))
+                    .setDisplayName(getString(if (isLiked) R.string.unlike else R.string.like))
                     .setSessionCommand(MediaSessionConstants.CommandToggleLike)
                     .setEnabled(hasAudio && audio.isTrack())
                     .build(),

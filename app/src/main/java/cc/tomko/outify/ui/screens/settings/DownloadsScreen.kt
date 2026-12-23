@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,10 +102,11 @@ fun DownloadsScreen(
                         status.blocked == OfflineManager.REASON_NO_SOLOIST -> stringResource(R.string.offline_status_no_soloist)
                         status.blocked != null -> stringResource(R.string.offline_status_blocked, status.blocked!!)
                         status.running && status.active.isNotEmpty() ->
-                            stringResource(R.string.offline_status_running, status.pending)
+                            pluralStringResource(R.plurals.offline_status_running, status.pending, status.pending)
                         status.running -> stringResource(R.string.offline_status_preparing)
-                        status.pending > 0 -> stringResource(R.string.offline_status_waiting, status.pending)
+                        status.pending > 0 -> pluralStringResource(R.plurals.offline_status_waiting, status.pending, status.pending)
                         collections.isEmpty() -> stringResource(R.string.offline_status_empty)
+                        status.failed > 0 -> stringResource(R.string.offline_failed_count, status.failed)
                         else -> stringResource(R.string.offline_status_done)
                     }
                     PreferenceEntry(

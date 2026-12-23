@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -80,6 +81,7 @@ import cc.tomko.outify.ui.PopupSpec
 import cc.tomko.outify.ui.components.ArtistDetailSkeleton
 import cc.tomko.outify.ui.components.ArtworkBackground
 import cc.tomko.outify.ui.components.CollapsingHeader
+import cc.tomko.outify.ui.components.CollapsingHeaderTitle
 import cc.tomko.outify.ui.components.ErrorScreen
 import cc.tomko.outify.ui.components.SmartImage
 import cc.tomko.outify.ui.components.bottomsheet.artist.ArtistLikedTracksBottomSheet
@@ -339,15 +341,12 @@ fun SharedTransitionScope.ArtistDetailScreen(
                         )
                     },
                     titleContent = {
-                        Text(
-                            text = artist.name,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                        CollapsingHeaderTitle(artist.name, collapsingState.collapseFraction)
 
                         Text(
-                            text = stringResource(
-                                R.string.artist_liked_song_count,
+                            text = pluralStringResource(
+                                R.plurals.artist_liked_song_count,
+                                likedTrackCount,
                                 likedTrackCount
                             ),
                             style = MaterialTheme.typography.bodyMedium
@@ -480,7 +479,7 @@ fun ArtistTracksHeader(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = stringResource(R.string.liked_you_count, likedCount),
+                    text = pluralStringResource(R.plurals.liked_you_count, likedCount, likedCount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
