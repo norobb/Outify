@@ -110,6 +110,8 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
                 .show()
         }
 
+        cc.tomko.outify.playback.MusicAudioSession.announce(this)
+
         // Soloist must know whether it is enabled before Spirc decides on auto transfer.
         cc.tomko.outify.soloist.SoloistManager.init(applicationContext)
 
