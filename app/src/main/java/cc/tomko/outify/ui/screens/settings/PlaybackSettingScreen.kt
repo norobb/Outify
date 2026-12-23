@@ -1,9 +1,5 @@
 package cc.tomko.outify.ui.screens.settings
 
-import android.content.ActivityNotFoundException
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Group
@@ -50,11 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import cc.tomko.outify.R
+import cc.tomko.outify.data.repository.EqualizerSettings
 import cc.tomko.outify.data.repository.PlaybackSettings
-import cc.tomko.outify.playback.MusicAudioSession
 import cc.tomko.outify.playback.model.Bitrate
 import cc.tomko.outify.ui.components.DropdownOption
 import cc.tomko.outify.ui.components.DropdownPreferenceEntry
@@ -81,6 +75,9 @@ fun PlaybackSettingScreen(
     val autoplay by viewModel.autoplay.collectAsState(initial = true)
     val smartShuffle by viewModel.smartShuffle.collectAsState(initial = true)
 
+    val equalizer by viewModel.equalizer.collectAsState(initial = EqualizerSettings())
+    val equalizerDevice by viewModel.equalizerDevice.collectAsState()
+
     var crossfadeSecs by remember(settings.crossfadeMillis / 1_000) {
         mutableFloatStateOf(settings.crossfadeMillis.toFloat() / 1000f)
     }
@@ -98,10 +95,6 @@ fun PlaybackSettingScreen(
         else Color.Transparent,
         label = "restart_highlight"
     )
-
-    val context = LocalContext.current
-    // Started for a result: the panel needs to know which app asks. The result itself is unused.
-    val equalizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
 
     SettingsScaffold(
         title = stringResource(R.string.common_playback),
@@ -228,21 +221,6 @@ fun PlaybackSettingScreen(
                 }
 
                 entry {
-                    PreferenceEntry(
-                        title = { Text(stringResource(R.string.settings_equalizer)) },
-                        description = stringResource(R.string.settings_equalizer_desc),
-                        icon = { Icon(Icons.Default.Equalizer, contentDescription = null) },
-                        onClick = {
-                            try {
-                                equalizer.launch(MusicAudioSession.panel(context))
-                            } catch (e: ActivityNotFoundException) {
-                                Toast.makeText(context, R.string.settings_equalizer_missing, Toast.LENGTH_LONG).show()
-                            }
-                        },
-                    )
-                }
-
-                entry {
                     // Tinted while a restart is pending; the Surface clips it to the segment shape
                     Box(modifier = Modifier.background(restartHighlight)) {
                         PreferenceEntry(
@@ -265,6 +243,16 @@ fun PlaybackSettingScreen(
                     }
                 }
             }
+        }
+
+        item {
+            EqualizerSettingsSection(
+                settings = equalizer,
+                device = equalizerDevice,
+                onEnabledChange = viewModel::setEqualizerEnabled,
+                onPresetChange = viewModel::setEqualizerPreset,
+                onCustomChange = viewModel::setEqualizerCustom,
+            )
         }
 
         item {

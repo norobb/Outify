@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cc.tomko.outify.core.spirc.SpircController
 import cc.tomko.outify.data.repository.PlaybackSettings
+import cc.tomko.outify.playback.EqPoint
+import cc.tomko.outify.playback.EqualizerPreset
+import cc.tomko.outify.playback.MusicEqualizer
 import cc.tomko.outify.data.repository.SettingsRepository
 import cc.tomko.outify.playback.model.Bitrate
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -38,6 +41,21 @@ class PlaybackSettingViewModel @Inject constructor(
 
     val autoplay: Flow<Boolean> = settingsRepository.autoplay
     val smartShuffle: Flow<Boolean> = settingsRepository.smartShuffle
+
+    val equalizer = settingsRepository.equalizer
+    val equalizerDevice = MusicEqualizer.state
+
+    fun setEqualizerEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setEqualizerEnabled(enabled) }
+    }
+
+    fun setEqualizerPreset(preset: EqualizerPreset) {
+        viewModelScope.launch { settingsRepository.setEqualizerPreset(preset) }
+    }
+
+    fun setEqualizerCustom(curve: List<EqPoint>) {
+        viewModelScope.launch { settingsRepository.setEqualizerCustom(curve) }
+    }
 
     fun setAutoplay(enabled: Boolean) {
         viewModelScope.launch {
