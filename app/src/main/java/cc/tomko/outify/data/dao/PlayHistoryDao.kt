@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import cc.tomko.outify.data.database.history.PlayCount
 import cc.tomko.outify.data.database.history.PlayHistoryEntity
+import cc.tomko.outify.data.database.history.PlayRow
 
 @Dao
 interface PlayHistoryDao {
@@ -31,6 +32,9 @@ interface PlayHistoryDao {
 
     @Query("SELECT COUNT(*) FROM play_history WHERE playedAt >= :since")
     suspend fun count(since: Long): Int
+
+    @Query("SELECT playedAt, uri, artistId FROM play_history WHERE playedAt >= :since AND uri LIKE 'spotify:track:%'")
+    suspend fun trackRows(since: Long): List<PlayRow>
 
     @Query("SELECT DISTINCT uri FROM play_history WHERE uri LIKE 'spotify:track:%'")
     suspend fun playedTrackUris(): List<String>
