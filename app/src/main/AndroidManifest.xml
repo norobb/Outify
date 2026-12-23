@@ -88,6 +88,16 @@
             </intent-filter>
         </receiver>
 
+        <provider
+            android:name=".ui.components.lyrics.LyricsShareProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <profileable
             android:shell="true"
             tools:targetApi="29" />

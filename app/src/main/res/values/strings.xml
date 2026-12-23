@@ -902,4 +902,8 @@
     <string name="toast_removed_from_playlist">Removed from %1$s</string>
     <string name="toast_playlist_failed">Could not change %1$s</string>
     <string name="debug_share_logs">Share log files</string>
+    <string name="lyrics_share">Share lyrics</string>
+    <string name="lyrics_share_select">Select lines</string>
+    <string name="lyrics_share_preview">Preview</string>
+    <string name="lyrics_share_failed">Could not share the lyrics</string>
 </resources>

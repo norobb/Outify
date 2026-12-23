@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Translate
@@ -74,6 +75,10 @@ import cc.tomko.outify.lyrics.hasTimedSegments
 import cc.tomko.outify.lyrics.toCoreLines
 import cc.tomko.outify.ui.components.WavyMusicSlider
 import cc.tomko.outify.ui.components.lyrics.LyricsList
+import cc.tomko.outify.ui.components.lyrics.LyricsShareContent
+import cc.tomko.outify.ui.components.lyrics.LyricsShareSnapshot
+import cc.tomko.outify.ui.components.lyrics.currentShareLine
+import cc.tomko.outify.ui.components.lyrics.shareableLines
 import cc.tomko.outify.ui.viewmodel.bottomsheet.LyricsViewModel
 import cc.tomko.outify.utils.RomanizationUtil
 
@@ -122,6 +127,7 @@ fun LyricsBottomSheet(
     val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
     val playPauseButtonColor = MaterialTheme.colorScheme.secondaryContainer
 
+    var share by remember { mutableStateOf<LyricsShareSnapshot?>(null) }
     var selectedTab by remember { mutableIntStateOf(0) }
     val isSynced = selectedTab == 0 && showPlaybackControls
 
@@ -149,6 +155,11 @@ fun LyricsBottomSheet(
         dragHandle = null,
         modifier = modifier
     ) {
+        share?.let { snapshot ->
+            LyricsShareContent(snapshot = snapshot, onExit = { share = null })
+            return@ModalBottomSheet
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -174,6 +185,31 @@ fun LyricsBottomSheet(
                             contentDescription = stringResource(R.string.common_close),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
+                    }
+
+                    val track = displayedTrack
+                    if (track != null && !isEpisode && lineLyrics.any { it.text.isNotBlank() }) {
+                        IconButton(
+                            onClick = {
+                                share = LyricsShareSnapshot(
+                                    track = track,
+                                    lines = shareableLines(lineLyrics),
+                                    preselected = if (isSynced) {
+                                        currentShareLine(lineLyrics, positionMs)
+                                    } else null
+                                )
+                            },
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .background(surfaceVariant, CircleShape)
+                                .size(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = stringResource(R.string.lyrics_share),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
 
                     Column(
