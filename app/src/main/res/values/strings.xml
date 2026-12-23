@@ -849,6 +849,12 @@
         <item quantity="one">%1$d follower</item>
         <item quantity="other">%1$d followers</item>
     </plurals>
+    <string name="friends_title">Friend activity</string>
+    <string name="friends_empty">Nothing to show. Only people you follow who share their listening activity appear here.</string>
+    <string name="friends_error">Could not load friend activity.</string>
+    <string name="friends_retry">Retry</string>
+    <string name="friends_open_profile">Open profile</string>
+    <string name="friends_play">Play song</string>
     <string name="recap_title">Your recap</string>
     <string name="recap_teaser">Your top artists, songs and listening time</string>
     <string name="recap_this_year">This year</string>

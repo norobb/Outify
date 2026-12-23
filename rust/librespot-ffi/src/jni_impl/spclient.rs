@@ -1250,6 +1250,16 @@ pub extern "system" fn get_wrapped_summary(mut env: JNIEnv, _class: JClass) -> j
     blend_result(&mut env, result)
 }
 
+/// Buddylist JSON of the followed users' listening activity; throws on failure.
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_getFriendActivity")]
+pub extern "system" fn get_friend_activity(mut env: JNIEnv, _class: JClass) -> jstring {
+    let result = crate::network_rt().block_on(async {
+        let session = crate::session::with_session(Clone::clone)?;
+        crate::social::buddylist(&session).await
+    });
+    blend_result(&mut env, result)
+}
+
 /// Video manifest JSON of an episode; null when the episode has no video, throws on failure.
 #[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_getEpisodeVideoManifest")]
 pub extern "system" fn get_episode_video_manifest(

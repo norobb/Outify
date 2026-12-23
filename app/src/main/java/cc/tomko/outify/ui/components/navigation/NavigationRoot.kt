@@ -347,6 +347,14 @@ fun SharedTransitionScope.NavigationRoot(
                 )
             }
 
+            entry<Route.FriendActivityScreen> {
+                cc.tomko.outify.ui.screens.FriendActivityScreen(
+                    viewModel = hiltViewModel(),
+                    onNavigateBack = { backStack.popKeepingRoot() },
+                    onOpenProfile = { backStack.add(Route.ProfileScreen(it)) }
+                )
+            }
+
             entry<Route.MiscSettings> {
                 val viewModel: MiscSettingsViewModel = hiltViewModel()
                 MiscSettingsScreen(

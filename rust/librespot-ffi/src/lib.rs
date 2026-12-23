@@ -18,6 +18,7 @@ mod profile;
 mod spirc;
 mod jam;
 mod blend;
+mod social;
 mod wrapped;
 mod video;
 mod jam_runtime;
