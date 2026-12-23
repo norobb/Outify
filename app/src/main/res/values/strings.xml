@@ -714,6 +714,12 @@
     <string name="jam_invite_body">Scan the code or share the link to join.</string>
     <string name="jam_copy_link">Copy link</string>
     <string name="jam_copied">Copied</string>
+    <string name="jam_link_label">Jam link</string>
+    <string name="jam_join_link">Join</string>
+    <string name="jam_scan_qr">Scan QR code</string>
+    <string name="jam_invalid_link">That is not a Jam link.</string>
+    <string name="jam_no_qr">No QR code found in the photo. Try again, closer and in focus.</string>
+    <string name="jam_no_camera">No camera app available.</string>
     <string name="lyrics_not_found">No lyrics found, sorry!</string>
     <string name="lyrics_resync">Sync</string>
     <string name="lyrics_source_word">Word</string>
