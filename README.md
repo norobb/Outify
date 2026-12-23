@@ -62,18 +62,22 @@ Third-party, open-source Android Spotify client with Material 3, using librespot
     - downloads run in the background and are never shown as playback; your own music keeps playing
     - offline, the library shows what is downloaded, and your name and profile picture stay
 - Jams, queue, radio and synced lyrics
+- Your device's equalizer (Settings → Playback)
+- Friend activity: what the people you follow listened to (unofficial Spotify service)
 
 **Finding music**
 - Search ranked by your listening taste: the version of a song closest to what you usually play comes first, and podcast searches show shows and episodes first
 - Search for other users' profiles
 - "New for you" on the home screen, based on what you listen to
-- Your recap: minutes, plays, top artists, songs and podcasts for the year or the last 30 days
+- Your recap: minutes, plays, top artists, songs, podcasts and listening habits for the year, the last 30 days or all time
 
 **Everywhere**
 - Android Auto: home, recently played, liked songs, playlists, albums, artists, recommendations and search
 - Gemini and Google Assistant: "Play … on Outify"
 - Home-screen widget with recommendations, and app shortcuts
 - Sleek Material 3 design with dynamic theme
+
+What the official app has and Outify does not: [FEATURE_PARITY.md](./docs/FEATURE_PARITY.md)
 
 ### Contributing
 Please take a look at [CONTRIBUTING.md](./docs/CONTRIBUTING.md)
