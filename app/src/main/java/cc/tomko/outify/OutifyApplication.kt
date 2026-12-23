@@ -67,6 +67,9 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
     lateinit var tasteProfile: cc.tomko.outify.data.repository.TasteProfile
 
     @Inject
+    lateinit var scrobbler: cc.tomko.outify.scrobbling.Scrobbler
+
+    @Inject
     lateinit var settingsRepository: SettingsRepository
 
     @Inject
@@ -137,5 +140,6 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
         }
         tasteProfile.startRecording(appScope)
         audioDramas.startTracking(appScope)
+        scrobbler.start()
     }
 }
