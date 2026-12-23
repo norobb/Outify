@@ -61,7 +61,7 @@ Third-party, open-source Android Spotify client with Material 3, using librespot
 - Offline listening (alpha): download playlists, albums and liked songs in AAC or lossless FLAC, see [OFFLINE.md](./docs/OFFLINE.md)
     - downloads run in the background and are never shown as playback; your own music keeps playing
     - offline, the library shows what is downloaded, and your name and profile picture stay
-- Jams, queue, radio and synced lyrics
+- Jams, queue, radio and synced lyrics; join a Jam from its sheet by pasting the link or photographing the QR code
 
 **Finding music**
 - Search ranked by your listening taste: the version of a song closest to what you usually play comes first, and podcast searches show shows and episodes first
