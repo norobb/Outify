@@ -91,7 +91,11 @@ class AlarmService : Service() {
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         val target = (alarm.volumePercent * max / 100).coerceIn(1, max)
         // So that "playing" afterwards means the alarm load worked.
-        if (playingHere) spirc.playerPause()
+        if (playingHere) {
+            spirc.playerPause()
+            // Soloist reports the pause a moment later.
+            withTimeoutOrNull(5_000) { playback.state.first { !(it.isPlaying && it.isActiveDevice) } }
+        }
         setVolume(audio, 1)
 
         val ramp = scope.launch {
