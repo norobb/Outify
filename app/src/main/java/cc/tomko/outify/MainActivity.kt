@@ -715,7 +715,7 @@ class MainActivity : ComponentActivity() {
             ?.let { spotifyLinkTarget(it.pathSegments) }
             ?: return openInBrowser(address ?: uri)
         when (type) {
-            "socialsession" -> GlobalPopupController.show(PopupSpec.JamJoin(id))
+            "socialsession" -> return detailRoute(type, id)
             "blend" -> GlobalPopupController.show(PopupSpec.BlendJoin(id))
             else -> return detailRoute(type, id) ?: openInBrowser(address)
         }
@@ -744,6 +744,11 @@ class MainActivity : ComponentActivity() {
             "show" -> Route.ShowScreen(uri)
             "collection" -> if (id == "tracks") Route.LikedScreen() else null
             "search" -> Route.SearchScreen
+            // A Jam invitation is a popup, not a page.
+            "socialsession" -> {
+                GlobalPopupController.show(PopupSpec.JamJoin(id))
+                null
+            }
             // An episode has no page of its own: its podcast has it in the list.
             "episode" -> withContext(Dispatchers.IO) {
                 runCatching { cc.tomko.outify.core.EpisodeDetails.fromJson(SpClient().getEpisodeDetails(id)).showUri }.getOrNull()
