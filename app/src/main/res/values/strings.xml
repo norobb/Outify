@@ -902,4 +902,18 @@
     <string name="toast_removed_from_playlist">Removed from %1$s</string>
     <string name="toast_playlist_failed">Could not change %1$s</string>
     <string name="debug_share_logs">Share log files</string>
+    <string name="cleanup_title">Clean up</string>
+    <string name="cleanup_subtitle">Duplicates and unavailable songs</string>
+    <string name="cleanup_scanning">Checking songs…</string>
+    <string name="cleanup_removing">Removing…</string>
+    <string name="cleanup_nothing">No duplicates or unavailable songs</string>
+    <string name="cleanup_failed">Could not finish. The playlist may have changed; retry to check again.</string>
+    <string name="cleanup_duplicate">Duplicate</string>
+    <string name="cleanup_unavailable">Unavailable</string>
+    <string name="cleanup_no_undo">Removing cannot be undone.</string>
+    <string name="cleanup_remove">Remove %1$d</string>
+    <plurals name="cleanup_removed">
+        <item quantity="one">Removed %1$d item</item>
+        <item quantity="other">Removed %1$d items</item>
+    </plurals>
 </resources>

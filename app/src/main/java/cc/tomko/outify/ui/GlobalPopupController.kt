@@ -70,6 +70,11 @@ sealed class PopupSpec(
         override val id: String = UUID.randomUUID().toString(),
     ) : PopupSpec(id)
 
+    data class CleanUpPlaylist(
+        val playlist: Playlist,
+        override val id: String = UUID.randomUUID().toString(),
+    ) : PopupSpec(id)
+
     data class ArtistInfo(
         val artist: Artist,
         val isSaved: Boolean = false,
