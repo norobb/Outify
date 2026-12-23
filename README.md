@@ -62,6 +62,7 @@ Third-party, open-source Android Spotify client with Material 3, using librespot
     - downloads run in the background and are never shown as playback; your own music keeps playing
     - offline, the library shows what is downloaded, and your name and profile picture stay
 - Jams, queue, radio and synced lyrics
+- Share up to five lyrics lines as an image card with the cover and its colours
 
 **Finding music**
 - Search ranked by your listening taste: the version of a song closest to what you usually play comes first, and podcast searches show shows and episodes first
