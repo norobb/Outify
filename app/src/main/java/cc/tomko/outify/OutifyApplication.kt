@@ -133,6 +133,12 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
         }
 
         appScope.launch {
+            settingsRepository.equalizer.collect {
+                cc.tomko.outify.playback.MusicEqualizer.apply(applicationContext, it.enabled, it.curve)
+            }
+        }
+
+        appScope.launch {
             LibrespotFfi.libInit(applicationContext, BuildConfig.DEBUG)
             spircController.start()
             userProfileCache.start(appScope)
