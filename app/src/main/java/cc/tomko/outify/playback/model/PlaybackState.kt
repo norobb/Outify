@@ -26,4 +26,9 @@ data class PlaybackState(
     val isBuffering: Boolean = true,
     val isActiveDevice: Boolean = false,
     val volume: Int = 65_535,
+    /** What the playing device allows; meaningful only while [owner] is REMOTE. */
+    val remoteShuffle: Boolean = false,
+    val remoteRepeat: Boolean = false,
+    /** Set while the volume keys belong to another device. */
+    val remoteVolume: Int? = null,
 )

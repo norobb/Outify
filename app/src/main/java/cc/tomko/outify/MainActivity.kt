@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (volumeController.onVolumeKey(keyCode == KeyEvent.KEYCODE_VOLUME_UP)) return true
             val handled = super.onKeyDown(keyCode, event)
             volumeController.onAndroidVolumeChanged()
             handled

@@ -260,17 +260,21 @@ class PlaybackService : MediaLibraryService(),
         scope.launch {
             combine(
                 playbackStateHolder.state.map {
-                    Triple(
+                    listOf(
                         it.currentAudio,
                         it.repeatMode,
-                        it.shuffleEnabled
+                        it.shuffleEnabled,
+                        it.owner,
+                        it.remoteShuffle,
+                        it.remoteRepeat,
                     )
                 }.distinctUntilChanged(),
                 settings.shuffleEnabled.distinctUntilChanged(),
             ) { playback, shuffle -> playback to shuffle }
                 .collect { (playback, shuffle) ->
                     shuffleEnabled =
-                        if (playbackStateHolder.localPlaybackAllowed) shuffle else playback.third
+                        if (playbackStateHolder.localPlaybackAllowed) shuffle
+                        else playbackStateHolder.state.value.shuffleEnabled
                     updateNotification()
                 }
         }
@@ -344,9 +348,13 @@ class PlaybackService : MediaLibraryService(),
     }
 
     private fun toggleRepeatMode() {
-        if (!playbackStateHolder.phoneControlsPlayback) return
+        if (!playbackStateHolder.canRepeat) return
         val state = playbackStateHolder.state.value
         val repeatMode = state.repeatMode.next()
+        if (playbackStateHolder.otherDevicePlays) {
+            spirc.repeat(repeatMode.repeat, repeatMode.repeatTrack)
+            return
+        }
 
         player.repeatMode = repeatMode.toMediaRepeatMode()
         if (playbackStateHolder.offlineActive) return
@@ -359,9 +367,9 @@ class PlaybackService : MediaLibraryService(),
     }
 
     private fun toggleShuffle() {
-        if (!playbackStateHolder.phoneControlsPlayback) return
-        if (playbackStateHolder.offlineActive) {
-            // The offline player's own state; Spotify's saved setting stays as it is.
+        if (!playbackStateHolder.canShuffle) return
+        if (playbackStateHolder.offlineActive || playbackStateHolder.otherDevicePlays) {
+            // That player's own state; the phone's saved setting stays as it is.
             spirc.shuffle(!playbackStateHolder.state.value.shuffleEnabled)
             return
         }
@@ -395,7 +403,7 @@ class PlaybackService : MediaLibraryService(),
             val buttons = listOf(
                 shuffleNotificationButton(
                     enabled = shuffle,
-                    hasAudio = hasAudio && playbackStateHolder.phoneControlsPlayback,
+                    hasAudio = hasAudio && playbackStateHolder.canShuffle,
                     displayName = getString(if (shuffle) R.string.shuffle_turn_off else R.string.shuffle_turn_on),
                 ),
                 CommandButton.Builder(
@@ -437,7 +445,7 @@ class PlaybackService : MediaLibraryService(),
                         )
                     )
                     .setSessionCommand(MediaSessionConstants.CommandToggleRepeatMode)
-                    .setEnabled(hasAudio && playbackStateHolder.phoneControlsPlayback)
+                    .setEnabled(hasAudio && playbackStateHolder.canRepeat)
                     .build(),
             )
             session.setMediaButtonPreferences(buttons)

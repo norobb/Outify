@@ -135,6 +135,8 @@ fun PlayerContent(
     val audio by viewModel.currentAudio.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     val isShuffling by viewModel.isShuffling.collectAsState()
+    val canShuffle by viewModel.canShuffle.collectAsState(initial = true)
+    val canRepeat by viewModel.canRepeat.collectAsState(initial = true)
     val repeatMode by viewModel.repeatMode.collectAsStateWithLifecycle(initialValue = RepeatMode.NONE)
     val isFavorite by viewModel.isLiked.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
@@ -199,6 +201,8 @@ fun PlayerContent(
     val controlsSection: @Composable (height: Dp) -> Unit = { height ->
         PlayerControlsContent(
             isShuffleEnabled = isShuffling,
+            canShuffle = canShuffle,
+            canRepeat = canRepeat,
             repeatMode = repeatMode,
             isFavorite = isFavorite,
             onShuffleToggle = {
@@ -502,6 +506,8 @@ private enum class PlaybackButtonType { NONE, REWIND, PREVIOUS, PLAY_PAUSE, NEXT
 @Composable
 private fun PlayerControlsContent(
     isShuffleEnabled: Boolean,
+    canShuffle: Boolean,
+    canRepeat: Boolean,
     repeatMode: RepeatMode,
     isFavorite: Boolean,
     height: Dp,
@@ -560,6 +566,7 @@ private fun PlayerControlsContent(
                             )
                         ),
                     active = isShuffleEnabled,
+                    enabled = canShuffle,
                     activeColor = activeColorMain,
                     activeCornerRadius = rowCorners,
                     activeContentColor = onActiveColorMain,
@@ -581,6 +588,7 @@ private fun PlayerControlsContent(
                             )
                         ),
                     active = repeatMode != RepeatMode.NONE,
+                    enabled = canRepeat,
                     activeColor = activeColorMain,
                     activeCornerRadius = rowCorners,
                     activeContentColor = onActiveColorMain,

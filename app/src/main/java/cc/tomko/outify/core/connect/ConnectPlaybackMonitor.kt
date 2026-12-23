@@ -157,8 +157,57 @@ class ConnectPlaybackMonitor @Inject constructor(
         holder.connectUnavailable()
     }
 
-    fun capture(action: String, value: Long? = null): ConnectCommand? =
-        remoteCommand(snapshot.value, action, value)
+    fun capture(action: String, value: Long? = null, queueUri: String? = null): ConnectCommand? =
+        remoteCommand(snapshot.value, action, value, queueUri)
+
+    /**
+     * Appends [uris] to the playing device's queue, one by one in order. Stops at the first
+     * failure and never repeats a request that may have arrived (that would add a song twice).
+     * false: the device takes no queue additions.
+     */
+    fun addToQueue(uris: List<String>): Boolean {
+        val first = uris.firstOrNull()?.let { capture("add_to_queue", queueUri = it) } ?: return false
+        if (sessions.current.value?.session != first.target.session) return false
+        val requestEpoch = epoch.get()
+        scope.launch {
+            var target = first.target
+            try {
+                _error.value = null
+                commandMutex.withLock {
+                    withContext(Dispatchers.IO) {
+                        for (uri in uris) {
+                            target = send(first.copy(target = target, queueUri = uri), requestEpoch)
+                                ?: break
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _error.value = error.message
+            }
+        }
+        return true
+    }
+
+    /** Sends one command. Returns the target it reached; null: it no longer applies. */
+    private fun send(command: ConnectCommand, requestEpoch: Long): ConnectTarget? {
+        check(requestEpoch == epoch.get() && sessions.current.value?.session == command.target.session) {
+            "Playback session changed before remote command"
+        }
+        try {
+            check(client.sendConnectCommand(json.encodeToString(command))) { "Remote command rejected" }
+            return command.target
+        } catch (error: IllegalStateException) {
+            if (!refusedBeforeSending(error)) throw error
+            // The target moved on between the 500 ms sample and the gesture
+            // (a reconnect, Soloist restarting, a transfer). Nothing was sent:
+            // aim once more at the device that has playback now.
+            val again = retarget(command) ?: return null
+            check(client.sendConnectCommand(json.encodeToString(again))) { "Remote command rejected" }
+            return again.target
+        }
+    }
 
     /**
      * Replaces the queue behind [playing] and waits for the answer. Right after a load the player
@@ -192,7 +241,7 @@ class ConnectPlaybackMonitor @Inject constructor(
         soloistLocal(command, current)?.let { return it }
         val validCommand = if (command.action == "play") {
             command.play != null && playbackLoadRoute(current, command.play) is PlaybackRoute.Remote
-        } else remoteCommand(current, command.action, command.value) != null
+        } else remoteCommand(current, command.action, command.value, command.queueUri) != null
         if (current.target != command.target || !current.isRemote
             || sessions.current.value?.session != command.target.session
             || !validCommand
@@ -202,21 +251,7 @@ class ConnectPlaybackMonitor @Inject constructor(
             try {
                 _error.value = null
                 commandMutex.withLock {
-                    withContext(Dispatchers.IO) {
-                        check(requestEpoch == epoch.get() && sessions.current.value?.session == command.target.session) {
-                            "Playback session changed before remote command"
-                        }
-                        try {
-                            check(client.sendConnectCommand(json.encodeToString(command))) { "Remote command rejected" }
-                        } catch (error: IllegalStateException) {
-                            if (!refusedBeforeSending(error)) throw error
-                            // The target moved on between the 500 ms sample and the gesture
-                            // (a reconnect, Soloist restarting, a transfer). Nothing was sent:
-                            // aim once more at the device that has playback now.
-                            val again = retarget(command) ?: return@withContext
-                            check(client.sendConnectCommand(json.encodeToString(again))) { "Remote command rejected" }
-                        }
-                    }
+                    withContext(Dispatchers.IO) { send(command, requestEpoch) }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -280,7 +315,7 @@ class ConnectPlaybackMonitor @Inject constructor(
         val again = if (command.action == "play") {
             val play = command.play ?: return null
             (playbackLoadRoute(fresh, play) as? PlaybackRoute.Remote)?.command
-        } else remoteCommand(fresh, command.action, command.value)
+        } else remoteCommand(fresh, command.action, command.value, command.queueUri)
         return again?.takeIf { it.target != command.target }
     }
 }

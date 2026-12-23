@@ -103,6 +103,7 @@ fun SharedTransitionScope.QueueBottomSheet(
 
     val isPlaybackPlaying by viewModel.isPlaying.collectAsState(initial = false)
     val isShuffling by viewModel.isShuffling.collectAsState(initial = false)
+    val canShuffle by viewModel.canShuffle.collectAsState(initial = true)
     val currentTrack by viewModel.currentAudio.collectAsState(initial = null)
     val likedTracksId by viewModel.likedTrackIds.collectAsState()
 
@@ -280,7 +281,7 @@ fun SharedTransitionScope.QueueBottomSheet(
                         }
                     }
 
-                    IconButton(onClick = { viewModel.toggleShuffle() }) {
+                    IconButton(onClick = { viewModel.toggleShuffle() }, enabled = canShuffle) {
                         Icon(
                             if (isShuffling) MyIcons.Shuffle else MyIcons.NoShuffle,
                             contentDescription = stringResource(R.string.cd_shuffle_queue),

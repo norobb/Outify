@@ -8,7 +8,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.SimpleBasePlayer
+import cc.tomko.outify.core.connect.REMOTE_VOLUME_STEPS
+import cc.tomko.outify.core.connect.levelVolume
+import cc.tomko.outify.core.connect.volumeLevel
+import cc.tomko.outify.playback.model.PlaybackOwner
 import androidx.media3.common.audio.AudioFocusManager
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
@@ -56,6 +61,12 @@ class Player @Inject constructor(
     val imageLoader: ImageLoader,
     private val settingsRepository: SettingsRepository,
 ) : SimpleBasePlayer(application.mainLooper) {
+
+    private companion object {
+        val REMOTE_DEVICE: DeviceInfo = DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE)
+            .setMaxVolume(REMOTE_VOLUME_STEPS)
+            .build()
+    }
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
@@ -360,6 +371,13 @@ class Player @Inject constructor(
 
         return State.Builder()
             .setAudioAttributes(PlaybackService.AUDIO_ATTRIBUTES)
+            .apply {
+                // Volume keys on the lock screen and in the background then step the remote device.
+                remoteVolume()?.let {
+                    setDeviceInfo(REMOTE_DEVICE)
+                    setDeviceVolume(volumeLevel(it))
+                }
+            }
             .setShuffleModeEnabled(ps.shuffleEnabled)
             .setRepeatMode(ps.repeatMode.toMediaRepeatMode())
             .setPlaybackState(playbackState)
@@ -457,6 +475,24 @@ class Player @Inject constructor(
         return Futures.immediateVoidFuture()
     }
 
+    private fun remoteVolume(): Int? =
+        stateHolder.state.value.let { state -> state.remoteVolume?.takeIf { state.owner == PlaybackOwner.REMOTE } }
+
+    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> {
+        spirc.setRemoteVolume(levelVolume(deviceVolume))
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleIncreaseDeviceVolume(flags: Int): ListenableFuture<*> {
+        spirc.stepRemoteVolume(up = true)
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleDecreaseDeviceVolume(flags: Int): ListenableFuture<*> {
+        spirc.stepRemoteVolume(up = false)
+        return Futures.immediateVoidFuture()
+    }
+
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
         setSpeed(playbackParameters.speed)
         return Futures.immediateVoidFuture()
@@ -501,6 +537,15 @@ class Player @Inject constructor(
                 .apply {
                     if ("resume" in allowed || "pause" in allowed) add(COMMAND_PLAY_PAUSE)
                     if ("seek_to" in allowed) add(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+                    if (stateHolder.canShuffle) add(COMMAND_SET_SHUFFLE_MODE)
+                    if (stateHolder.canRepeat) add(COMMAND_SET_REPEAT_MODE)
+                    if (remoteVolume() != null) {
+                        addAll(
+                            COMMAND_GET_DEVICE_VOLUME,
+                            COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
+                            COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,
+                        )
+                    }
                     if ("skip_next" in allowed) {
                         add(COMMAND_SEEK_TO_NEXT); add(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
                     }

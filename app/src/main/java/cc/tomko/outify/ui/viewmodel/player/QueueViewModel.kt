@@ -82,6 +82,8 @@ class QueueViewModel @Inject constructor(
             initialValue = false
         )
 
+    val canShuffle = playbackStateHolder.state.map { playbackStateHolder.canShuffle }
+
     val isShuffling: StateFlow<Boolean> = playbackStateHolder.state
         .map { it.shuffleEnabled }
         .distinctUntilChanged()

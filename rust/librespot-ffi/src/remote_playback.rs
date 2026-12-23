@@ -784,9 +784,15 @@ mod tests {
             .unwrap()
             .restrictions
             .mut_or_insert_default();
-        restrictions.disallow_toggling_shuffle_reasons.push("ad".into());
-        restrictions.disallow_toggling_repeat_context_reasons.push("ad".into());
-        restrictions.disallow_toggling_repeat_track_reasons.push("ad".into());
+        restrictions
+            .disallow_toggling_shuffle_reasons
+            .push("ad".into());
+        restrictions
+            .disallow_toggling_repeat_context_reasons
+            .push("ad".into());
+        restrictions
+            .disallow_toggling_repeat_track_reasons
+            .push("ad".into());
         restrictions.disallow_add_to_queue_reasons.push("ad".into());
         for action in ["shuffle", "repeat_context", "repeat_track", "add_to_queue"] {
             command.action = action.into();

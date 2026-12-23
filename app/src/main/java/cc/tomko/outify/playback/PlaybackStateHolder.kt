@@ -1,6 +1,7 @@
 package cc.tomko.outify.playback
 
 import cc.tomko.outify.core.connect.ConnectPlayback
+import cc.tomko.outify.core.connect.remoteKeyVolume
 import cc.tomko.outify.core.connect.ConnectTarget
 import cc.tomko.outify.core.connect.metadataScope
 import cc.tomko.outify.core.model.PlayableAudio
@@ -82,6 +83,15 @@ class PlaybackStateHolder @Inject constructor() {
     /** Shuffle, repeat and the like act on this phone's player (Spotify's, Soloist or the offline one). */
     val phoneControlsPlayback: Boolean get() = localPlaybackAllowed || offlineActive || soloistControlsPlayback
 
+    val canShuffle: Boolean
+        get() = phoneControlsPlayback || state.value.let { it.owner == PlaybackOwner.REMOTE && it.remoteShuffle }
+    val canRepeat: Boolean
+        get() = phoneControlsPlayback || state.value.let { it.owner == PlaybackOwner.REMOTE && it.remoteRepeat }
+
+    /** Another device plays: its own state counts, not the phone's saved settings. */
+    val otherDevicePlays: Boolean
+        get() = state.value.owner == PlaybackOwner.REMOTE && !soloistControlsPlayback
+
     /**
      * What a command sent straight to Soloist changed, shown at once. The Connect state
      * catches up a moment later; until it agrees (or [SOLOIST_PENDING_MS] passed) these win,
@@ -93,12 +103,13 @@ class PlaybackStateHolder @Inject constructor() {
         val seekMs: Long? = null,
         val shuffle: Boolean? = null,
         val repeat: RepeatMode? = null,
+        val volume: Int? = null,
     )
 
     @Volatile
     private var soloistPending: SoloistPending? = null
 
-    /** A command went to Soloist over its local socket: reflect it now. */
+    /** A command went to Soloist or another device: reflect it now. */
     fun applySoloistCommand(deviceId: String, action: String, value: Long? = null, repeat: RepeatMode? = null) {
         val now = System.currentTimeMillis()
         val until = now + SOLOIST_PENDING_MS
@@ -109,6 +120,7 @@ class PlaybackStateHolder @Inject constructor() {
             "seek_to" -> pending.copy(until = until, seekMs = value)
             "shuffle" -> pending.copy(until = until, shuffle = value == 1L)
             "repeat" -> pending.copy(until = until, repeat = repeat)
+            "volume" -> pending.copy(until = until, volume = value?.toInt())
             // A skip starts the next song from 0 and plays; samples still showing the old song
             // are held there until the new URI arrives (the pending then no longer matches).
             "skip_next", "skip_prev" -> SoloistPending(until, playing = true, seekMs = 0)
@@ -136,6 +148,8 @@ class PlaybackStateHolder @Inject constructor() {
                 )
                 "shuffle" -> cur.copy(shuffleEnabled = value == 1L)
                 "repeat" -> repeat?.let { cur.copy(repeatMode = it) } ?: cur
+                // Rapid key presses count from here, not from the lagging sample.
+                "volume" -> cur.copy(remoteVolume = cur.remoteVolume?.let { value?.toInt() })
                 else -> cur
             }
         }
@@ -267,8 +281,13 @@ class PlaybackStateHolder @Inject constructor() {
         val staleRepeat = pending?.repeat?.takeIf {
             it != RepeatMode.fromSettings(snapshot.repeatContext, snapshot.repeatTrack)
         }
-        soloistPending = pending?.copy(playing = stalePlaying, seekMs = staleSeek, shuffle = staleShuffle, repeat = staleRepeat)
-            ?.takeIf { stalePlaying != null || staleSeek != null || staleShuffle != null || staleRepeat != null }
+        val keyVolume = remoteKeyVolume(snapshot, cc.tomko.outify.soloist.SoloistManager::isSoloistDevice)
+        val staleVolume = pending?.volume?.takeIf { it != keyVolume }
+        soloistPending = pending?.copy(
+            playing = stalePlaying, seekMs = staleSeek, shuffle = staleShuffle, repeat = staleRepeat, volume = staleVolume,
+        )?.takeIf {
+            stalePlaying != null || staleSeek != null || staleShuffle != null || staleRepeat != null || staleVolume != null
+        }
         val keepPosition = stalePlaying != null || staleSeek != null
         _state.update { old ->
             val audio = old.currentAudio?.takeIf {
@@ -292,6 +311,9 @@ class PlaybackStateHolder @Inject constructor() {
                 volume = snapshot.volume ?: 0,
                 shuffleEnabled = staleShuffle ?: snapshot.shuffle,
                 repeatMode = staleRepeat ?: RepeatMode.fromSettings(snapshot.repeatContext, snapshot.repeatTrack),
+                remoteShuffle = "shuffle" in snapshot.allowed,
+                remoteRepeat = "repeat_context" in snapshot.allowed || "repeat_track" in snapshot.allowed,
+                remoteVolume = keyVolume?.let { staleVolume ?: it },
             )
         }
         if (!keepPosition) _position.value = snapshot.positionMs.toDuration(DurationUnit.MILLISECONDS)
