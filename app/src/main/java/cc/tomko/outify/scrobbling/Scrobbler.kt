@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +39,14 @@ data class ScrobblingStatus(
 )
 
 enum class ConnectResult { CONNECTED, INVALID_TOKEN, UNREACHABLE, STORAGE_FAILED }
+
+/** [send] runs beside [track]: a long backlog must not delay counting what plays now. */
+internal suspend fun sendAndTrack(send: suspend () -> Unit, track: suspend () -> Unit) {
+    coroutineScope {
+        launch { send() }
+        track()
+    }
+}
 
 /**
  * Sends what is heard on this phone to the user's ListenBrainz account.
@@ -72,9 +81,8 @@ class Scrobbler @Inject constructor(
                     userName = read(SecureStorage.Keys.LISTENBRAINZ_USER).orEmpty(),
                     pending = queue.size,
                 )
-                flush()
             }
-            track()
+            sendAndTrack(send = { if (token != null) flush() }, track = ::track)
         }
     }
 
