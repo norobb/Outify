@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -36,11 +35,12 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeExtendedFloatingActionButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.toShape
@@ -60,7 +60,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import cc.tomko.outify.R
@@ -355,7 +354,7 @@ fun SharedTransitionScope.PlaylistScreen(
                             },
                             shape = MaterialShapes.Cookie9Sided.toShape()
                         ) {
-                            Icon(Icons.Rounded.Shuffle, null)
+                            Icon(Icons.Rounded.Shuffle, null, Modifier.size(FloatingActionButtonDefaults.LargeIconSize))
                         }
                     },
                     actionButtonContent = {
@@ -418,20 +417,18 @@ fun SharedTransitionScope.PlaylistScreen(
                         enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                         exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
                     ) {
-                        FloatingActionButton(
+                        SmallFloatingActionButton(
                             onClick = {
                                 scope.launch {
                                     lazyList.animateScrollToItem(0)
                                 }
                             },
-                            shape = CircleShape,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             modifier = Modifier
                                 .padding(
                                     end = 16.dp,
                                     bottom = fabBottomPadding(currentTrack != null)
                                 )
-                                .size(40.dp)
                         ) {
                             Icon(
                                 Icons.Default.KeyboardArrowUp,

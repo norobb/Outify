@@ -9,14 +9,6 @@ object MyIcons {
         @Composable
         get() = ImageVector.vectorResource(id = R.drawable.heart_broken)
 
-    val Shuffle: ImageVector
-        @Composable
-        get() = ImageVector.vectorResource(id = R.drawable.shuffle)
-
-    val NoShuffle: ImageVector
-        @Composable
-        get() = ImageVector.vectorResource(id = R.drawable.no_shuffle)
-
     val Logo: ImageVector
         @Composable
         get() = ImageVector.vectorResource(id = R.drawable.ic_launcher_foreground)

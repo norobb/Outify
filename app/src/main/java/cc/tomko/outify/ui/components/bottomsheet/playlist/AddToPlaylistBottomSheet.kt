@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
@@ -104,7 +103,6 @@ fun AddToPlaylistBottomSheet(
             },
             sheetState = sheetState,
             modifier = modifier,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -184,19 +182,15 @@ fun AddToPlaylistBottomSheet(
 
 @Composable
 fun TrackInfoHeader(tracks: List<Track>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         if (tracks.size == 1) {
             val track = tracks.first()
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.size(56.dp)
                 ) {
                     val artworkUrl = remember(track) {
@@ -239,8 +233,8 @@ fun TrackInfoHeader(tracks: List<Track>) {
                         ALBUM_COVER_URL + (track.album?.getCover(CoverSize.SMALL)?.uri ?: "")
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = MaterialTheme.shapes.small,
                         modifier = Modifier.size(48.dp)
                     ) {
                         if (artworkUrl.isNotBlank()) {
@@ -291,12 +285,12 @@ private fun PlaylistItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(MaterialTheme.shapes.medium),
         colors = CardDefaults.cardColors(
             containerColor = if (isInPlaylist)
                 MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
             else
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                MaterialTheme.colorScheme.surfaceContainerHigh
         )
     ) {
         ListItem(
@@ -321,8 +315,8 @@ private fun PlaylistItem(
             },
             leadingContent = {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.size(48.dp)
                 ) {
                     if (!artworkUrl.isNullOrBlank()) {
@@ -352,6 +346,7 @@ private fun PlaylistItem(
                 ) {
                     if (!isInPlaylist) {
                         FilledTonalButton(
+                            shapes = ButtonDefaults.shapes(),
                             onClick = onAddClick,
                             modifier = Modifier.height(36.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp)
@@ -369,6 +364,7 @@ private fun PlaylistItem(
                         }
                     } else {
                         Button(
+                            shapes = ButtonDefaults.shapes(),
                             onClick = onRemoveClick,
                             modifier = Modifier.height(36.dp),
                             colors = ButtonDefaults.buttonColors(

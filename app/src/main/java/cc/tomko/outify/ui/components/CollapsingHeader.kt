@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import cc.tomko.outify.R
 import kotlinx.coroutines.CoroutineScope
@@ -204,7 +203,7 @@ fun CollapsingHeaderTitle(text: String, collapseFraction: Float) {
         maxLines = if (collapseFraction > 0.5f) 1 else 3,
         overflow = TextOverflow.Ellipsis,
         autoSize = TextAutoSize.StepBased(
-            minFontSize = 20.sp,
+            minFontSize = MaterialTheme.typography.titleLarge.fontSize,
             maxFontSize = MaterialTheme.typography.headlineMedium.fontSize,
         ),
     )

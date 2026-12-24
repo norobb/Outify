@@ -119,7 +119,7 @@ fun JoinJamBottomSheet(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = viewModel::retry) {
+                Button(shapes = ButtonDefaults.shapes(), onClick = viewModel::retry) {
                     Text(stringResource(R.string.common_retry))
                 }
                 return@Column
@@ -196,6 +196,7 @@ fun JoinJamBottomSheet(
             }
 
             Button(
+                shapes = ButtonDefaults.shapes(),
                 onClick = { onJoin(target) },
                 enabled = !isJoining,
                 modifier = Modifier
@@ -309,7 +310,7 @@ private fun ListenOption(
     onClick: () -> Unit,
 ) {
     val corner by animateDpAsState(
-        targetValue = if (selected) 28.dp else 14.dp,
+        targetValue = if (selected) 28.dp else 16.dp,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "optionCorner",
     )

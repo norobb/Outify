@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.R
 import cc.tomko.outify.ui.viewmodel.OnboardingViewModel
-import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -59,7 +60,8 @@ fun OnboardingScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.Center,
     ) {
         PlaybackLoginContent(
             isLoggedIn = isPlaybackLoggedIn,
@@ -76,12 +78,7 @@ private fun HeroArtwork(
 ) {
     Surface(
         modifier = Modifier.size(180.dp),
-        shape = AbsoluteSmoothCornerShape(
-            cornerRadiusBL = 32.dp,
-            cornerRadiusBR = 32.dp,
-            cornerRadiusTL = 32.dp,
-            cornerRadiusTR = 32.dp,
-        ),
+        shape = MaterialTheme.shapes.extraLargeIncreased,
         color = containerColor,
     ) {
         Box(
@@ -109,6 +106,8 @@ private fun PlaybackLoginContent(
             .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Spacer(Modifier.height(48.dp))
+
         HeroArtwork(
             icon = Icons.Default.GraphicEq,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -138,13 +137,8 @@ private fun PlaybackLoginContent(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = AbsoluteSmoothCornerShape(
-                cornerRadiusBL = 24.dp,
-                cornerRadiusBR = 24.dp,
-                cornerRadiusTL = 24.dp,
-                cornerRadiusTR = 24.dp,
-            ),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
@@ -188,17 +182,12 @@ private fun PlaybackLoginContent(
         Spacer(Modifier.height(12.dp))
 
         Button(
+            shapes = ButtonDefaults.shapes(),
             onClick = onConnect,
             enabled = !isLoggedIn,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp),
-            shape = AbsoluteSmoothCornerShape(
-                cornerRadiusBL = 20.dp,
-                cornerRadiusBR = 20.dp,
-                cornerRadiusTL = 20.dp,
-                cornerRadiusTR = 20.dp,
-            ),
+                .heightIn(min = ButtonDefaults.MediumContainerHeight),
         ) {
             Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null)
             Spacer(Modifier.width(12.dp))

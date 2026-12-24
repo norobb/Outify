@@ -89,7 +89,7 @@ fun WavyMusicSlider(
     trackHeight: Dp = 6.dp,
     thumbRadius: Dp = 8.dp,
     activeTrackColor: Color = MaterialTheme.colorScheme.primary,
-    inactiveTrackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    inactiveTrackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     thumbColor: Color = MaterialTheme.colorScheme.primary,
     waveAmplitudeWhenPlaying: Dp = 3.dp,
     waveLength: Dp = 80.dp,

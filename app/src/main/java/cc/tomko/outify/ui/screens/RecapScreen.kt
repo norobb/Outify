@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,7 +48,7 @@ fun RecapScreen(
                         w.artists.forEachIndexed { i, a -> Text("${i + 1}. $a") }
                         Text(stringResource(R.string.recap_top_tracks), fontWeight = FontWeight.Bold)
                         w.songs.forEachIndexed { i, s -> Text("${i + 1}. $s") }
-                        androidx.compose.material3.TextButton(onClick = {
+                        androidx.compose.material3.TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND)
                                 .setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, w.shareText)
@@ -101,13 +101,13 @@ fun RecapScreen(
         if (state.topTracks.isNotEmpty()) {
             item { Heading(stringResource(R.string.recap_top_tracks)) }
             state.topTracks.forEachIndexed { i, t ->
-                item(key = "track-${t.key}") { Entry(i, t, RoundedCornerShape(6.dp)) { viewModel.play(t.key) } }
+                item(key = "track-${t.key}") { Entry(i, t, MaterialTheme.shapes.small) { viewModel.play(t.key) } }
             }
         }
         if (state.topShows.isNotEmpty()) {
             item { Heading(stringResource(R.string.recap_top_episodes)) }
             state.topShows.forEachIndexed { i, s ->
-                item(key = "show-${s.key}") { Entry(i, s, RoundedCornerShape(6.dp)) { viewModel.play(s.key) } }
+                item(key = "show-${s.key}") { Entry(i, s, MaterialTheme.shapes.small) { viewModel.play(s.key) } }
             }
         }
         item {

@@ -28,7 +28,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -403,12 +407,17 @@ class MainActivity : ComponentActivity() {
                                             label = "notificationPaddingBottom"
                                         )
 
-                                        NavigationRoot(
-                                            backStack,
-                                            entryViewModelStoreProvider = entryViewModelStoreProvider,
-                                            modifier = Modifier.matchParentSize(),
-//                                            bottomPadding = if (currentAudio != null) 156.dp else if (interfaceSettings.experimentalFloatingNav) 60.dp else 56.dp
-                                        )
+                                        val isLandscape =
+                                            LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+                                        // Landscape has its own, next to the player.
+                                        if (!isLandscape) {
+                                            NavigationRoot(
+                                                backStack,
+                                                entryViewModelStoreProvider = entryViewModelStoreProvider,
+                                                modifier = Modifier.matchParentSize(),
+                                            )
+                                        }
 
                                         PredictiveBackHandler(enabled = playerSheetState.isExpanded) { progress ->
                                             val collapsedOffset =
@@ -469,8 +478,15 @@ class MainActivity : ComponentActivity() {
                                             addToWidgetViewModel = addToWidgetViewModel,
                                         )
 
-                                        val isLandscape =
-                                            LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                                        // The box above already applied the bottom inset when the setting is on.
+                                        val layoutDirection = LocalLayoutDirection.current
+                                        val playerPadding = PaddingValues(
+                                            start = innerPadding.calculateStartPadding(layoutDirection),
+                                            top = innerPadding.calculateTopPadding(),
+                                            end = innerPadding.calculateEndPadding(layoutDirection),
+                                            bottom = if (interfaceSettings.showSystemNavigationPadding) 0.dp
+                                            else innerPadding.calculateBottomPadding(),
+                                        )
                                         val onShowClick: (Episode?) -> Unit = onShowClick@{
                                             if (it == null) return@onShowClick
                                             val showUri = it.showUri
@@ -505,7 +521,7 @@ class MainActivity : ComponentActivity() {
                                                         viewModel = playerViewModel,
                                                         expansionFractionProvider = { 1f },
                                                         listState = playerListState,
-                                                        paddingValues = innerPadding,
+                                                        paddingValues = playerPadding,
                                                         onShowQueue = { sheetState.show() },
                                                         onArtistClick = {
                                                             backStack.add(Route.ArtistScreen(it.uri))
@@ -599,7 +615,7 @@ class MainActivity : ComponentActivity() {
                                                             viewModel = playerViewModel,
                                                             expansionFractionProvider = { progress },
                                                             listState = playerListState,
-                                                            paddingValues = innerPadding,
+                                                            paddingValues = playerPadding,
                                                             onShowQueue = {
                                                                 sheetState.show()
                                                             },

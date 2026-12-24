@@ -17,12 +17,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -44,7 +44,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
 import cc.tomko.outify.core.model.CoverSize
@@ -74,7 +73,6 @@ fun AddToWidgetBottomSheet(
         onDismissRequest = { coroutineScope.launch { onDismiss?.invoke() } },
         sheetState = sheetState,
         modifier = modifier,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         LazyColumn(
             modifier = Modifier
@@ -120,7 +118,7 @@ fun AddToWidgetBottomSheet(
             // Track being added
             item {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -134,7 +132,7 @@ fun AddToWidgetBottomSheet(
                             imageSize = 52.dp,
                             modifier = Modifier
                                 .size(52.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(MaterialTheme.shapes.medium)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -152,7 +150,7 @@ fun AddToWidgetBottomSheet(
                             )
                         }
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.small,
                             color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
                         ) {
                             Text(
@@ -171,7 +169,6 @@ fun AddToWidgetBottomSheet(
                     text = stringResource(R.string.widget_your_widgets),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 1.2.sp,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -188,7 +185,7 @@ fun AddToWidgetBottomSheet(
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -223,8 +220,8 @@ fun AddToWidgetBottomSheet(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = MaterialTheme.shapes.largeIncreased,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -242,7 +239,7 @@ fun AddToWidgetBottomSheet(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(MaterialTheme.shapes.medium)
                                         .background(
                                             MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                         ),
@@ -270,6 +267,7 @@ fun AddToWidgetBottomSheet(
                             }
 
                             FilledTonalButton(
+                                shapes = ButtonDefaults.shapes(),
                                 onClick = {
                                     coroutineScope.launch {
                                         viewModel.saveBitmap(trackCoverUrl, track.uri)
@@ -314,7 +312,7 @@ fun AddToWidgetBottomSheet(
                                     Box(
                                         modifier = Modifier
                                             .size(54.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(MaterialTheme.shapes.medium)
                                             .background(MaterialTheme.colorScheme.surface)
                                             .clickable {
                                                 coroutineScope.launch {

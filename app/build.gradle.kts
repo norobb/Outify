@@ -148,6 +148,7 @@ kotlin {
     jvmToolchain(17)
     compilerOptions {
         freeCompilerArgs.addAll("-Xjvm-default=all")
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
     }
 }
 

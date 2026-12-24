@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Album
@@ -247,7 +246,7 @@ fun SharedTransitionScope.HomeScreen(
                         if (state.error != null || state.partial) item(key = "warning") {
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = MaterialTheme.shapes.large,
                                 modifier = Modifier
                                     .padding(horizontal = 24.dp)
                                     .animateItem()
@@ -261,7 +260,7 @@ fun SharedTransitionScope.HomeScreen(
                                         modifier = Modifier.weight(1f),
                                         style = MaterialTheme.typography.bodyMedium
                                     )
-                                    TextButton(onClick = viewModel::refresh) { Text(stringResource(R.string.common_retry)) }
+                                    TextButton(shapes = ButtonDefaults.shapes(), onClick = viewModel::refresh) { Text(stringResource(R.string.common_retry)) }
                                 }
                             }
                         }
@@ -490,7 +489,7 @@ private fun SectionTitle(title: String) {
 @Composable
 private fun QuickPick(item: HomeItem, playing: Boolean, onPlay: () -> Unit, onOpen: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
         color = if (playing) MaterialTheme.colorScheme.secondaryContainer
         else MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
@@ -584,7 +583,7 @@ private fun HomeShelf(
 
 @Composable
 private fun HomeArtwork(item: HomeItem, modifier: Modifier) {
-    val shape = if (item.kind == "artist") CircleShape else RoundedCornerShape(12.dp)
+    val shape = if (item.kind == "artist") CircleShape else MaterialTheme.shapes.medium
     if (item.imageUrl != null) SmartImage(
         item.imageUrl,
         modifier,
@@ -625,7 +624,7 @@ private fun HomeSkeleton() {
             Column(Modifier.width(156.dp)) {
                 Surface(
                     Modifier.size(156.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {}
                 Spacer(Modifier.height(12.dp))
@@ -638,7 +637,7 @@ private fun HomeSkeleton() {
 @Composable
 private fun HomeMessage(title: String, message: String, action: String, onClick: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.largeIncreased, color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
@@ -650,7 +649,7 @@ private fun HomeMessage(title: String, message: String, action: String, onClick:
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(onClick = onClick) { Text(action) }
+            Button(shapes = ButtonDefaults.shapes(), onClick = onClick) { Text(action) }
         }
     }
 }

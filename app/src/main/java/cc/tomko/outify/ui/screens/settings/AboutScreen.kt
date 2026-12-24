@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -62,6 +61,7 @@ import cc.tomko.outify.BuildConfig
 import cc.tomko.outify.MyIcons
 import cc.tomko.outify.R
 import cc.tomko.outify.ScreenBottomPadding
+import cc.tomko.outify.ui.components.segmentedShape
 import cc.tomko.outify.ui.viewmodel.AboutViewModel
 import cc.tomko.outify.ui.viewmodel.UpdateState
 
@@ -331,19 +331,6 @@ private fun AboutItem.containerColor(): Color = when (this) {
     }
 
     else -> MaterialTheme.colorScheme.surfaceContainerHigh
-}
-
-private fun segmentedShape(index: Int, count: Int): RoundedCornerShape {
-    val outer = 28.dp
-    val inner = 6.dp
-    val top = if (index == 0) outer else inner
-    val bottom = if (index == count - 1) outer else inner
-    return RoundedCornerShape(
-        topStart = top,
-        topEnd = top,
-        bottomStart = bottom,
-        bottomEnd = bottom
-    )
 }
 
 @Composable

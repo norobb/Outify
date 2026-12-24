@@ -9,33 +9,35 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,11 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cc.tomko.outify.R
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -154,100 +153,40 @@ private fun SpeedCircle(
     speed: Float,
     onClick: () -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.size(44.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = speed.speedLabel(),
-                style = TextStyle(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-        }
+    FilledTonalIconButton(onClick = onClick) {
+        Text(
+            text = speed.speedLabel(),
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SpeedPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val background = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val content = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = background,
-        modifier = Modifier.height(36.dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp),
-        ) {
-            Text(
-                text = label,
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                color = content,
-            )
-        }
+    ToggleButton(checked = selected, onCheckedChange = { onClick() }) {
+        Text(label)
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CustomPill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val background = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val content = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = background,
-        modifier = Modifier.height(36.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Tune,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.common_custom),
-                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                color = content,
-            )
-        }
+    ToggleButton(checked = selected, onCheckedChange = { onClick() }) {
+        Icon(
+            imageVector = Icons.Filled.Tune,
+            contentDescription = null,
+            modifier = Modifier.size(ToggleButtonDefaults.IconSize),
+        )
+        Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.common_custom))
     }
 }
 
@@ -296,7 +235,7 @@ fun CustomSpeedBottomSheet(
         ) {
             Text(
                 text = stringResource(R.string.player_playback_speed),
-                style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
@@ -331,7 +270,6 @@ fun CustomSpeedBottomSheet(
                     keyboardType = KeyboardType.Decimal,
                 ),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
             )
 
             Spacer(Modifier.height(24.dp))
@@ -352,12 +290,12 @@ fun CustomSpeedBottomSheet(
             ) {
                 Text(
                     text = stringResource(R.string.player_speed_value, MIN_SPEED),
-                    style = TextStyle(fontSize = 12.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = stringResource(R.string.player_speed_value, MAX_SPEED.roundToInt()),
-                    style = TextStyle(fontSize = 12.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -365,12 +303,12 @@ fun CustomSpeedBottomSheet(
             Spacer(Modifier.height(16.dp))
 
             Button(
+                shapes = ButtonDefaults.shapes(),
                 onClick = ::confirm,
                 enabled = !textIsInvalid,
-                shape = RoundedCornerShape(50),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .heightIn(min = ButtonDefaults.MediumContainerHeight),
             ) {
                 Text(stringResource(R.string.player_speed_set, sliderValue.speedLabel()))
             }

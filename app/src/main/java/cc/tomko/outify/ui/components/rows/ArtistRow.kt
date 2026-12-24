@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import cc.tomko.outify.R
 import cc.tomko.outify.core.model.Artist
@@ -60,7 +59,7 @@ fun SharedTransitionScope.ArtistRow(
     contentDescription: String? = null,
 
     sharedTransitionKey: String? = "${SharedElementKey.ARTIST_COVER}_${artist.uri}",
-    color: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     val imageDp: Dp = when (density) {
         TrackRowDensity.Compact -> 40.dp
@@ -132,13 +131,7 @@ fun SharedTransitionScope.ArtistRow(
                     text = artist.name,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = when (density) {
-                            TrackRowDensity.Compact -> 14.sp
-                            TrackRowDensity.Default -> 16.sp
-                            TrackRowDensity.Spacious -> 18.sp
-                        }
-                    ),
+                    style = density.titleStyle,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("artistrow.title")

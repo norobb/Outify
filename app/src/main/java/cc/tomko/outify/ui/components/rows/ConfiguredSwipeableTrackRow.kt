@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
@@ -26,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
 import cc.tomko.outify.core.model.Artist
@@ -68,6 +68,7 @@ fun SharedTransitionScope.SwipeableTrackRowConfigured(
 
     startGestures: List<SwipeGesture>? = null,
     endGestures: List<SwipeGesture>? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -83,7 +84,7 @@ fun SharedTransitionScope.SwipeableTrackRowConfigured(
         ) {
             SkeletonBox(
                 modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(6.dp)
+                shape = MaterialTheme.shapes.small
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -93,7 +94,7 @@ fun SharedTransitionScope.SwipeableTrackRowConfigured(
                     modifier = Modifier
                         .fillMaxWidth(0.7f)
                         .height(16.dp),
-                    shape = RoundedCornerShape(4.dp)
+                    shape = MaterialTheme.shapes.extraSmall
                 )
                 SkeletonBox(
                     modifier = Modifier
@@ -138,6 +139,7 @@ fun SharedTransitionScope.SwipeableTrackRowConfigured(
         SwipeableRowWithGestures(
             startGestures = start,
             endGestures = end,
+            containerColor = containerColor,
             modifier = Modifier
         ) {
             TrackRow(
@@ -187,6 +189,7 @@ fun SharedTransitionScope.SwipeableTrackRowConfigured(
                 sharedTransitionScope = this@SwipeableTrackRowConfigured,
                 sharedTransitionKey = if (isTransitioning)
                     track.album?.sharedTransitionKey() else null,
+                containerColor = containerColor,
                 modifier = modifier
             )
         }
@@ -203,7 +206,7 @@ fun rememberTrackGestures(
 
     val colorscheme = MaterialTheme.colorScheme
 
-    val (start, end) = remember(settings, track, isLiked) {
+    val (start, end) = remember(settings, track, isLiked, colorscheme) {
         buildSwipeGesturesForTrack(settings, handler, track, colorscheme, isLiked)
     }
 

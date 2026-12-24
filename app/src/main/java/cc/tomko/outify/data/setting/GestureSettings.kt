@@ -220,7 +220,6 @@ fun buildSwipeGesturesForTrack(
                             R.string.cd_add_to_favorite
                         ),
                         modifier = Modifier.fillMaxSize(),
-                        tint = Color.White,
                     )
                 }
 
@@ -307,7 +306,7 @@ private fun colorForAction(
     GestureAction.PLAY_NEXT -> colorScheme.secondaryContainer
     GestureAction.START_RADIO -> colorScheme.tertiaryContainer
     GestureAction.ADD_TO_PLAYLIST -> colorScheme.primary
-    GestureAction.ADD_TO_FAVORITE -> if (isLiked) Color(0xC4E53935) else colorScheme.error
+    GestureAction.ADD_TO_FAVORITE -> if (isLiked) colorScheme.errorContainer else colorScheme.error
     GestureAction.SHOW_TRACK_INFO -> colorScheme.secondary
     GestureAction.NONE -> Color.Unspecified
 }
@@ -391,7 +390,6 @@ fun buildSwipeGesturesForEpisode(
                             R.string.cd_add_to_favorites
                         ),
                         modifier = Modifier.fillMaxSize(),
-                        tint = Color.White,
                     )
 
                     else -> Icon(
@@ -453,7 +451,7 @@ private fun colorForEpisodeAction(
 ): Color = when (action) {
     GestureAction.ADD_TO_QUEUE -> colorScheme.primaryContainer
     GestureAction.PLAY_NEXT -> colorScheme.secondaryContainer
-    GestureAction.ADD_TO_FAVORITE -> if (isFavorited) Color(0xC4E53935) else colorScheme.error
+    GestureAction.ADD_TO_FAVORITE -> if (isFavorited) colorScheme.errorContainer else colorScheme.error
     else -> Color.Unspecified
 }
 //endregion

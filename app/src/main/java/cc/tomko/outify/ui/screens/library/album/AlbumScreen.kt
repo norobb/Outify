@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -29,11 +28,12 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeExtendedFloatingActionButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -53,7 +53,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import cc.tomko.outify.ALBUM_COVER_URL
@@ -266,14 +265,18 @@ fun SharedTransitionScope.AlbumDetailScreen(
                             onClick = { viewModel.resumeAudioDrama() },
                             shape = MaterialShapes.Cookie9Sided.toShape()
                         ) {
-                            Icon(Icons.Rounded.PlayArrow, stringResource(R.string.audio_drama_resume))
+                            Icon(
+                                Icons.Rounded.PlayArrow,
+                                stringResource(R.string.audio_drama_resume),
+                                Modifier.size(FloatingActionButtonDefaults.LargeIconSize)
+                            )
                         } else LargeExtendedFloatingActionButton(
                             onClick = {
                                 spirc.shuffleLoad(album.uri)
                             },
                             shape = MaterialShapes.Cookie9Sided.toShape()
                         ) {
-                            Icon(Icons.Rounded.Shuffle, null)
+                            Icon(Icons.Rounded.Shuffle, null, Modifier.size(FloatingActionButtonDefaults.LargeIconSize))
                         }
                     },
                     actionButtonContent = {
@@ -317,20 +320,18 @@ fun SharedTransitionScope.AlbumDetailScreen(
                         enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                         exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
                     ) {
-                        FloatingActionButton(
+                        SmallFloatingActionButton(
                             onClick = {
                                 scope.launch {
                                     lazyList.scrollToItem(0)
                                 }
                             },
-                            shape = CircleShape,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             modifier = Modifier
                                 .padding(
                                     end = 16.dp,
                                     bottom = fabBottomPadding(currentTrack != null)
                                 )
-                                .size(40.dp)
                         ) {
                             Icon(
                                 Icons.Default.KeyboardArrowUp,

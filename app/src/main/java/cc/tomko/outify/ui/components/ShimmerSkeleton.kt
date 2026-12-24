@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,9 +40,9 @@ import cc.tomko.outify.R
 @Composable
 fun Modifier.shimmerEffect(): Modifier {
     val shimmerColors = listOf(
-        Color.DarkGray.copy(alpha = 0.6f),
-        Color.DarkGray.copy(alpha = 0.2f),
-        Color.DarkGray.copy(alpha = 0.6f)
+        MaterialTheme.colorScheme.surfaceContainerHighest,
+        MaterialTheme.colorScheme.surfaceContainerLow,
+        MaterialTheme.colorScheme.surfaceContainerHighest
     )
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translateAnim by transition.animateFloat(
@@ -66,7 +65,7 @@ fun Modifier.shimmerEffect(): Modifier {
 @Composable
 fun SkeletonBox(
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(8.dp),
+    shape: Shape = MaterialTheme.shapes.small,
     content: @Composable () -> Unit = {}
 ) {
     Box(
@@ -94,7 +93,7 @@ fun SkeletonTrackRow(
         if (showArtwork) {
             SkeletonBox(
                 modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(6.dp)
+                shape = MaterialTheme.shapes.small
             )
         }
 
@@ -106,7 +105,7 @@ fun SkeletonTrackRow(
                 modifier = Modifier
                     .fillMaxWidth(0.7f)
                     .height(16.dp),
-                shape = RoundedCornerShape(4.dp)
+                shape = MaterialTheme.shapes.extraSmall
             )
 
             if (showSubtitle) {
@@ -132,7 +131,7 @@ fun SkeletonAlbumCard(
             modifier = Modifier
                 .size(size)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(8.dp)
+            shape = MaterialTheme.shapes.small
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -141,7 +140,7 @@ fun SkeletonAlbumCard(
             modifier = Modifier
                 .fillMaxWidth(0.8f)
                 .height(14.dp),
-            shape = RoundedCornerShape(4.dp)
+            shape = MaterialTheme.shapes.extraSmall
         )
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -150,7 +149,7 @@ fun SkeletonAlbumCard(
             modifier = Modifier
                 .fillMaxWidth(0.5f)
                 .height(12.dp),
-            shape = RoundedCornerShape(4.dp)
+            shape = MaterialTheme.shapes.extraSmall
         )
     }
 }
@@ -169,7 +168,7 @@ fun SkeletonAlbumTracksHeader(
     ) {
         SkeletonBox(
             modifier = Modifier.size(imageSize),
-            shape = RoundedCornerShape(8.dp)
+            shape = MaterialTheme.shapes.small
         )
 
         Column(
@@ -180,14 +179,14 @@ fun SkeletonAlbumTracksHeader(
                 modifier = Modifier
                     .fillMaxWidth(0.4f)
                     .height(20.dp),
-                shape = RoundedCornerShape(4.dp)
+                shape = MaterialTheme.shapes.extraSmall
             )
 
             SkeletonBox(
                 modifier = Modifier
                     .fillMaxWidth(0.25f)
                     .height(14.dp),
-                shape = RoundedCornerShape(4.dp)
+                shape = MaterialTheme.shapes.extraSmall
             )
         }
 
@@ -214,7 +213,7 @@ fun AlbumDetailSkeleton(
                     .padding(start = 16.dp, bottom = 8.dp)
                     .fillMaxWidth(0.3f)
                     .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .shimmerEffect()
             )
         }
@@ -267,7 +266,7 @@ fun ArtistDetailSkeleton(
                     modifier = Modifier
                         .fillMaxWidth(0.25f)
                         .height(20.dp),
-                    shape = RoundedCornerShape(4.dp)
+                    shape = MaterialTheme.shapes.extraSmall
                 )
 
                 SkeletonBox(
@@ -306,7 +305,7 @@ fun PlaylistDetailSkeleton(
                     .padding(start = 16.dp, bottom = 8.dp)
                     .fillMaxWidth(0.3f)
                     .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .shimmerEffect()
             )
         }
@@ -333,7 +332,7 @@ fun TrackDetailSkeleton(
                     .padding(start = 16.dp, bottom = 8.dp)
                     .fillMaxWidth(0.3f)
                     .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .shimmerEffect()
             )
         }
@@ -349,7 +348,7 @@ fun TrackDetailSkeleton(
                     .padding(start = 16.dp, bottom = 8.dp)
                     .fillMaxWidth(0.3f)
                     .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .shimmerEffect()
             )
         }
@@ -360,7 +359,7 @@ fun TrackDetailSkeleton(
                     .padding(start = 16.dp, bottom = 4.dp)
                     .fillMaxWidth(0.9f)
                     .height(14.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .shimmerEffect()
             )
         }
@@ -372,7 +371,7 @@ fun TrackDetailSkeleton(
                     .padding(start = 16.dp, bottom = 8.dp)
                     .fillMaxWidth(0.3f)
                     .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .shimmerEffect()
             )
         }
@@ -394,7 +393,7 @@ fun TrackDetailSkeleton(
                     modifier = Modifier
                         .fillMaxWidth(0.4f)
                         .height(16.dp),
-                    shape = RoundedCornerShape(4.dp)
+                    shape = MaterialTheme.shapes.extraSmall
                 )
             }
         }
@@ -431,7 +430,7 @@ fun ProfileDetailSkeleton(
                             modifier = Modifier
                                 .width(40.dp)
                                 .height(14.dp),
-                            shape = RoundedCornerShape(4.dp)
+                            shape = MaterialTheme.shapes.extraSmall
                         )
                     }
                 }
@@ -442,7 +441,7 @@ fun ProfileDetailSkeleton(
                     .height(36.dp)
                     .fillMaxWidth(0.4f)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(18.dp)
+                shape = MaterialTheme.shapes.largeIncreased
             )
         }
 
@@ -452,7 +451,7 @@ fun ProfileDetailSkeleton(
                     .padding(start = 16.dp, bottom = 8.dp, top = 16.dp)
                     .fillMaxWidth(0.3f)
                     .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .shimmerEffect()
             )
         }
@@ -467,7 +466,7 @@ fun ProfileDetailSkeleton(
             ) {
                 SkeletonBox(
                     modifier = Modifier.size(48.dp),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = MaterialTheme.shapes.small
                 )
 
                 Column(
@@ -478,14 +477,14 @@ fun ProfileDetailSkeleton(
                         modifier = Modifier
                             .fillMaxWidth(0.7f)
                             .height(16.dp),
-                        shape = RoundedCornerShape(4.dp)
+                        shape = MaterialTheme.shapes.extraSmall
                     )
 
                     SkeletonBox(
                         modifier = Modifier
                             .fillMaxWidth(0.4f)
                             .height(12.dp),
-                        shape = RoundedCornerShape(4.dp)
+                        shape = MaterialTheme.shapes.extraSmall
                     )
                 }
             }

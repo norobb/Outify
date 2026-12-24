@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -81,6 +80,7 @@ import cc.tomko.outify.data.repository.SettingsRepository
 import cc.tomko.outify.data.setting.LocalUiSettings
 import cc.tomko.outify.debug.DebugTools
 import cc.tomko.outify.playback.PlaybackSource
+import cc.tomko.outify.ui.components.segmentedShape
 import cc.tomko.outify.ui.viewmodel.settings.DebugViewModel
 import kotlinx.coroutines.launch
 
@@ -483,7 +483,7 @@ private fun SensitiveToggle(
 ) {
     Surface(
         onClick = { onCheckedChange(!checked) },
-        shape = RoundedCornerShape(28.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -573,19 +573,6 @@ private fun DebugSection(
 
         section.footer?.invoke()
     }
-}
-
-private fun segmentedShape(index: Int, count: Int): RoundedCornerShape {
-    val outer = 28.dp
-    val inner = 6.dp
-    val top = if (index == 0) outer else inner
-    val bottom = if (index == count - 1) outer else inner
-    return RoundedCornerShape(
-        topStart = top,
-        topEnd = top,
-        bottomStart = bottom,
-        bottomEnd = bottom
-    )
 }
 
 @Composable

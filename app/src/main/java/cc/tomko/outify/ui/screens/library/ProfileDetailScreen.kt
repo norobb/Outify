@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -135,6 +135,7 @@ fun ProfileDetailScreen(
 
                     item {
                         OutlinedButton(
+                            shapes = ButtonDefaults.shapes(),
                             onClick = { viewModel.toggleFollow() },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -269,8 +270,8 @@ private fun ProfilePlaylistRow(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clickable(onClick = onClick),
-        tonalElevation = 2.dp,
-        shape = RoundedCornerShape(8.dp)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.small
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -278,9 +279,8 @@ private fun ProfilePlaylistRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                tonalElevation = 4.dp,
-                shape = RoundedCornerShape(6.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier.size(48.dp)
             ) {
                 SmartImage(

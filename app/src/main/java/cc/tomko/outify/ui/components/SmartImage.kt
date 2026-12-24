@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -42,7 +41,7 @@ fun SmartImage(
     modifier: Modifier = Modifier,
     imageSize: Dp? = null,
     contentDescription: String? = null,
-    shape: Shape = RoundedCornerShape(6.dp),
+    shape: Shape = MaterialTheme.shapes.small,
     alignment: Alignment = Alignment.Center,
 
     monochrome: Boolean? = null,
@@ -65,7 +64,7 @@ fun SmartImage(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
         shape = shape,
         modifier = if (imageSize != null) modifier.size(imageSize) else modifier
     ) {

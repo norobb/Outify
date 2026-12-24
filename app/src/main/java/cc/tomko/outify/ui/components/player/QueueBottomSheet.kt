@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -36,18 +34,21 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoveUp
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -67,13 +68,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cc.tomko.outify.MyIcons
 import cc.tomko.outify.R
 import cc.tomko.outify.data.repository.displayName
 import cc.tomko.outify.core.model.Artist
@@ -222,10 +223,8 @@ fun SharedTransitionScope.QueueBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
             .fillMaxWidth(),
-        tonalElevation = 3.dp,
     ) {
         Box(
             modifier = Modifier
@@ -280,12 +279,14 @@ fun SharedTransitionScope.QueueBottomSheet(
                         }
                     }
 
-                    IconButton(onClick = { viewModel.toggleShuffle() }) {
+                    IconToggleButton(checked = isShuffling, onCheckedChange = { viewModel.toggleShuffle() }) {
                         Icon(
-                            if (isShuffling) MyIcons.Shuffle else MyIcons.NoShuffle,
+                            Icons.Rounded.Shuffle,
                             contentDescription = stringResource(R.string.cd_shuffle_queue),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            tint = if (isShuffling)
+                                MaterialTheme.colorScheme.primary
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
@@ -464,21 +465,25 @@ fun SharedTransitionScope.QueueBottomSheet(
                                             )
                                         }
 
+                                        // Opaque, so the row can cover its swipe background in the card's colour
+                                        val cardColor = when {
+                                            isDraggingItem -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                            isCurrentTrack -> MaterialTheme.colorScheme.primaryContainer.copy(
+                                                alpha = 0.5f
+                                            )
+
+                                            item.isQueue -> MaterialTheme.colorScheme.secondaryContainer.copy(
+                                                alpha = 0.5f
+                                            )
+
+                                            else -> Color.Transparent
+                                        }.compositeOver(BottomSheetDefaults.ContainerColor)
+
                                         Surface(
                                             shadowElevation = elevation,
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = when {
-                                                isDraggingItem -> MaterialTheme.colorScheme.surfaceVariant
-                                                isCurrentTrack -> MaterialTheme.colorScheme.primaryContainer.copy(
-                                                    alpha = 0.5f
-                                                )
-
-                                                item.isQueue -> MaterialTheme.colorScheme.secondaryContainer.copy(
-                                                    alpha = 0.5f
-                                                )
-
-                                                else -> Color.Transparent
-                                            },
+                                            shape = MaterialTheme.shapes.large,
+                                            color = cardColor,
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
                                         ) {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
@@ -561,11 +566,13 @@ fun SharedTransitionScope.QueueBottomSheet(
                                                         },
                                                         startGestures = startGestures,
                                                         endGestures = endGestures,
+                                                        containerColor = cardColor,
                                                     )
                                                 } else {
                                                     SwipeableTrackRowConfigured(
                                                         startGestures = startGestures,
                                                         endGestures = endGestures,
+                                                        containerColor = cardColor,
                                                         track = remember(item.audio.sourceTrack) {
                                                             item.audio.sourceTrack?.let { it.copy(name = it.displayName()) }
                                                         },
@@ -623,7 +630,7 @@ fun SharedTransitionScope.QueueBottomSheet(
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
             ) {
-                FloatingActionButton(
+                SmallFloatingActionButton(
                     onClick = {
                         coroutineScope.launch {
                             if (currentTrackIndex >= 0) {
@@ -631,11 +638,9 @@ fun SharedTransitionScope.QueueBottomSheet(
                             }
                         }
                     },
-                    shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
                         .padding(16.dp)
-                        .size(40.dp)
                 ) {
                     Icon(
                         if (scrollDirectionToCurrent

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -250,10 +249,9 @@ private fun BannerLayout(
                 measuredHeightPx = h
                 onMeasured(h)
             },
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = backgroundColor,
-        tonalElevation = 6.dp,
-        shadowElevation = 10.dp,
+        shadowElevation = 6.dp,
     ) {
         Column {
             Row(

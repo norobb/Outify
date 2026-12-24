@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explicit
 import androidx.compose.material.icons.filled.Videocam
@@ -32,7 +31,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
@@ -62,7 +60,7 @@ fun ShowRow(
 
     sharedTransitionScope: SharedTransitionScope? = null,
     sharedTransitionKey: String? = "${SharedElementKey.ALBUM_ARTWORK}_${show.getCover(CoverSize.MEDIUM)}",
-    color: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     val imageDp: Dp = when (density) {
         TrackRowDensity.Compact -> 40.dp
@@ -109,7 +107,7 @@ fun ShowRow(
         ) {
             Surface(
                 color = color,
-                shape = RoundedCornerShape(10.dp),
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .padding(start = 16.dp, top = 2.dp, bottom = 2.dp)
                     .size(imageDp)
@@ -134,13 +132,7 @@ fun ShowRow(
                     text = show.name,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = when (density) {
-                            TrackRowDensity.Compact -> 14.sp
-                            TrackRowDensity.Default -> 16.sp
-                            TrackRowDensity.Spacious -> 18.sp
-                        }
-                    ),
+                    style = density.titleStyle,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("showrow.title")

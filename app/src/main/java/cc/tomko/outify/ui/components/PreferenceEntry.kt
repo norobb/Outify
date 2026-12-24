@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -406,13 +407,14 @@ fun ColorPreferenceEntry(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    TextButton(onClick = { showPicker = false }) {
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { showPicker = false }) {
                         Text(stringResource(R.string.common_cancel))
                     }
 
                     Spacer(Modifier.width(8.dp))
 
                     Button(
+                        shapes = ButtonDefaults.shapes(),
                         onClick = {
                             onValueChange(draftColor)
                             showPicker = false

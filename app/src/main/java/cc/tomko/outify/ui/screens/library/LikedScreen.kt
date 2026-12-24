@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -31,13 +30,14 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeExtendedFloatingActionButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.toShape
@@ -228,7 +228,9 @@ fun SharedTransitionScope.LikedScreen(
 
                     IconButton(
                         onClick = { showFilterSheet = true },
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier
+                            .padding(top = 8.dp) // the search bar's own top inset
+                            .size(40.dp)
                     ) {
                         Icon(
                             Icons.Default.FilterAlt,
@@ -319,7 +321,7 @@ fun SharedTransitionScope.LikedScreen(
                     },
                     shape = MaterialShapes.Cookie9Sided.toShape()
                 ) {
-                    Icon(Icons.Rounded.Shuffle, null)
+                    Icon(Icons.Rounded.Shuffle, null, Modifier.size(FloatingActionButtonDefaults.LargeIconSize))
                 }
             },
             actionButtonContent = {
@@ -341,17 +343,15 @@ fun SharedTransitionScope.LikedScreen(
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
             ) {
-                FloatingActionButton(
+                SmallFloatingActionButton(
                     onClick = {
                         scope.launch {
                             listState.animateScrollToItem(0)
                         }
                     },
-                    shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
                         .padding(end = 16.dp, bottom = fabBottomPadding(currentAudio != null))
-                        .size(40.dp)
                 ) {
                     Icon(
                         Icons.Default.KeyboardArrowUp,

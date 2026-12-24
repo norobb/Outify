@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +32,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -163,15 +163,17 @@ private fun SettingsSectionHeader(title: String, icon: ImageVector?) {
     }
 }
 
-internal fun segmentedShape(index: Int, count: Int): RoundedCornerShape {
-    val outer = 28.dp
-    val inner = 6.dp
+/** M3 segmented list: large outer corners on the first/last row, extra small ones in between. */
+@Composable
+internal fun segmentedShape(index: Int, count: Int): Shape {
+    val outer = MaterialTheme.shapes.large
+    val inner = MaterialTheme.shapes.extraSmall
     val top = if (index == 0) outer else inner
     val bottom = if (index == count - 1) outer else inner
-    return RoundedCornerShape(
-        topStart = top,
-        topEnd = top,
-        bottomStart = bottom,
-        bottomEnd = bottom
+    return outer.copy(
+        topStart = top.topStart,
+        topEnd = top.topEnd,
+        bottomStart = bottom.bottomStart,
+        bottomEnd = bottom.bottomEnd
     )
 }

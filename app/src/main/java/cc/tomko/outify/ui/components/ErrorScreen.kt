@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,7 +64,7 @@ fun ErrorScreen(
         if (onRetry != null) {
             Spacer(Modifier.height(24.dp))
 
-            Button(onClick = onRetry) {
+            Button(shapes = ButtonDefaults.shapes(), onClick = onRetry) {
                 Icon(
                     Icons.Default.Refresh,
                     contentDescription = null,

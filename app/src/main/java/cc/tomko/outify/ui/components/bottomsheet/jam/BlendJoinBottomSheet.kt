@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -42,7 +43,7 @@ fun BlendJoinBottomSheet(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Button(onClick = onJoin, enabled = !joining, modifier = Modifier.fillMaxWidth()) {
+            Button(shapes = ButtonDefaults.shapes(), onClick = onJoin, enabled = !joining, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (joining) R.string.jam_joining else R.string.blend_join_button))
             }
         }

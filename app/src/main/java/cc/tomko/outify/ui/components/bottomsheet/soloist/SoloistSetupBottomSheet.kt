@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -139,7 +138,7 @@ private fun SoloistSetupContent(onDone: () -> Unit) {
             title = stringResource(R.string.soloist_guide_step1_title),
             body = stringResource(R.string.soloist_guide_step1_body),
         ) {
-            FilledTonalButton(onClick = { open(context, Uri.parse(DASHBOARD_URL)) }) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { open(context, Uri.parse(DASHBOARD_URL)) }) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.soloist_guide_open_dashboard))
@@ -160,7 +159,7 @@ private fun SoloistSetupContent(onDone: () -> Unit) {
                 placeholder = { Text("spak_…") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.large,
                 trailingIcon = {
                     IconButton(onClick = { clipboardText(context)?.let { key = it.trim() } }) {
                         Icon(
@@ -199,6 +198,7 @@ private fun SoloistSetupContent(onDone: () -> Unit) {
                     color = MaterialTheme.colorScheme.error,
                 )
                 !state.enabled -> FilledTonalButton(
+                    shapes = ButtonDefaults.shapes(),
                     onClick = { SoloistManager.setEnabled(true) },
                     enabled = keyDone && state.supported,
                 ) { Text(stringResource(R.string.soloist_guide_turn_on)) }
@@ -218,7 +218,7 @@ private fun SoloistSetupContent(onDone: () -> Unit) {
             last = true,
         ) {
             if (enabledDone && !pairedDone) {
-                FilledTonalButton(onClick = {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                     context.packageManager.getLaunchIntentForPackage("com.spotify.music")
                         ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         ?.let { runCatching { context.startActivity(it) } }
@@ -243,7 +243,7 @@ private fun SoloistSetupContent(onDone: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-            shape = RoundedCornerShape(28.dp),
+            shapes = ButtonDefaults.shapes(),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,

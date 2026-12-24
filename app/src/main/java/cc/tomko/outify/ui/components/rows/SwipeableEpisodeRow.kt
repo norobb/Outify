@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explicit
 import androidx.compose.material.icons.filled.Podcasts
@@ -41,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
@@ -80,6 +78,7 @@ fun SharedTransitionScope.SwipeableEpisodeRowConfigured(
 
     startGestures: List<SwipeGesture>? = null,
     endGestures: List<SwipeGesture>? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     if (episode == null) {
         Row(
@@ -91,7 +90,7 @@ fun SharedTransitionScope.SwipeableEpisodeRowConfigured(
         ) {
             SkeletonBox(
                 modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(6.dp)
+                shape = MaterialTheme.shapes.small
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -101,7 +100,7 @@ fun SharedTransitionScope.SwipeableEpisodeRowConfigured(
                     modifier = Modifier
                         .fillMaxWidth(0.7f)
                         .height(16.dp),
-                    shape = RoundedCornerShape(4.dp)
+                    shape = MaterialTheme.shapes.extraSmall
                 )
                 SkeletonBox(
                     modifier = Modifier
@@ -135,6 +134,7 @@ fun SharedTransitionScope.SwipeableEpisodeRowConfigured(
         SwipeableRowWithGestures(
             startGestures = start,
             endGestures = end,
+            containerColor = containerColor,
             modifier = Modifier
         ) {
             EpisodeRow(
@@ -160,7 +160,8 @@ fun SharedTransitionScope.SwipeableEpisodeRowConfigured(
                 onArtworkClick = onArtworkClick,
                 onTitleClick = onTitleClick,
                 onShowNameClick = onShowNameClick,
-                trailingContent = trailingContent
+                trailingContent = trailingContent,
+                containerColor = containerColor,
             )
         }
     }
@@ -194,7 +195,8 @@ fun SharedTransitionScope.EpisodeRow(
     contentDescription: String? = null,
 
     sharedTransitionKey: String? = null,
-    color: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     val tertiary = MaterialTheme.colorScheme.tertiary
 
@@ -227,6 +229,8 @@ fun SharedTransitionScope.EpisodeRow(
         modifier = combinedModifier.semantics {
             contentDescription?.let { this.contentDescription = it }
         },
+        color = containerColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
             modifier = modifier
@@ -247,7 +251,7 @@ fun SharedTransitionScope.EpisodeRow(
             ) {
                 Surface(
                     color = color,
-                    shape = RoundedCornerShape(6.dp),
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.size(imageDp)
                 ) {
                     SmartImage(
@@ -294,10 +298,7 @@ fun SharedTransitionScope.EpisodeRow(
             ) {
                 if (showName.isNotBlank()) Text(
                     text = showName.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp
-                    ),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = tertiary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -317,13 +318,7 @@ fun SharedTransitionScope.EpisodeRow(
                     text = title,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = when (density) {
-                            TrackRowDensity.Compact -> 14.sp
-                            TrackRowDensity.Default -> 16.sp
-                            TrackRowDensity.Spacious -> 18.sp
-                        }
-                    ),
+                    style = density.titleStyle,
                     fontWeight = if (isLoaded) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (isLoaded) tertiary else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
@@ -421,7 +416,7 @@ fun rememberEpisodeGestures(
     val handler = LocalEpisodeSwipeActionHandler.current
     val colorscheme = MaterialTheme.colorScheme
 
-    return remember(settings, episode, isFavorited) {
+    return remember(settings, episode, isFavorited, colorscheme) {
         buildSwipeGesturesForEpisode(settings, handler, episode, colorscheme, isFavorited)
     }
 }

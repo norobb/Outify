@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Favorite
@@ -30,6 +29,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeExtendedFloatingActionButton
@@ -58,7 +58,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -250,8 +249,8 @@ fun SharedTransitionScope.ArtistDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp),
-                                tonalElevation = 6.dp,
-                                shape = RoundedCornerShape(16.dp)
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                shape = MaterialTheme.shapes.large
                             ) {
                                 LazyRow(
                                     modifier = Modifier
@@ -293,8 +292,8 @@ fun SharedTransitionScope.ArtistDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp),
-                                tonalElevation = 6.dp,
-                                shape = RoundedCornerShape(16.dp)
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                shape = MaterialTheme.shapes.large
                             ) {
                                 LazyRow(
                                     modifier = Modifier
@@ -359,7 +358,7 @@ fun SharedTransitionScope.ArtistDetailScreen(
                             },
                             shape = MaterialShapes.Cookie9Sided.toShape()
                         ) {
-                            Icon(Icons.Rounded.Shuffle, null)
+                            Icon(Icons.Rounded.Shuffle, null, Modifier.size(FloatingActionButtonDefaults.LargeIconSize))
                         }
                     },
                     actionButtonContent = {
@@ -408,8 +407,8 @@ fun ArtistTracksHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        tonalElevation = 6.dp,
-        shape = RoundedCornerShape(16.dp)
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.large
     ) {
         Row(
             modifier = Modifier
@@ -421,7 +420,7 @@ fun ArtistTracksHeader(
             Box(
                 modifier = Modifier
                     .size(imageSize)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(MaterialTheme.shapes.small),
                 contentAlignment = Alignment.Center
             ) {
                 if (!artworkUrl.isNullOrBlank()) {
@@ -435,7 +434,7 @@ fun ArtistTracksHeader(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -449,7 +448,7 @@ fun ArtistTracksHeader(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Color.Black.copy(alpha = 0.35f))
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.35f))
                 )
 
                 // Centered heart icon
@@ -471,7 +470,7 @@ fun ArtistTracksHeader(
             ) {
                 Text(
                     text = stringResource(R.string.common_liked_songs),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -482,7 +481,7 @@ fun ArtistTracksHeader(
                     text = pluralStringResource(R.plurals.liked_you_count, likedCount, likedCount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -493,9 +492,8 @@ fun ArtistTracksHeader(
                         val previewArtwork =
                             ALBUM_COVER_URL + (track.album?.getCover(CoverSize.SMALL)?.uri ?: "")
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            tonalElevation = 2.dp,
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
                             modifier = Modifier
                                 .size(previewSize)
                         ) {
@@ -510,7 +508,7 @@ fun ArtistTracksHeader(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -553,9 +551,8 @@ fun SharedTransitionScope.AlbumCard(
             .clickable(onClick = onClick)
     ) {
         Surface(
-            tonalElevation = 4.dp,
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
         ) {
             Box(
                 modifier = Modifier
@@ -567,7 +564,7 @@ fun SharedTransitionScope.AlbumCard(
                         contentDescription = stringResource(R.string.cd_album_artwork),
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .sharedBounds(
                                 rememberSharedContentState(album.sharedTransitionKey()),
                                 LocalNavAnimatedContentScope.current
@@ -578,7 +575,7 @@ fun SharedTransitionScope.AlbumCard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +87,6 @@ fun TrackSelectionBottomSheet(
             }
         },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier
@@ -115,6 +115,7 @@ fun TrackSelectionBottomSheet(
 
                 if (tracksToProcess.isNotEmpty()) {
                     Button(
+                        shapes = ButtonDefaults.shapes(),
                         onClick = {
                             if (isRemoveMode) {
                                 viewModel.removeFromPlaylist(tracksToProcess, playlist)
@@ -125,7 +126,7 @@ fun TrackSelectionBottomSheet(
                         },
                         modifier = Modifier
                             .padding(4.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(MaterialTheme.shapes.large)
                     ) {
                         Text(
                             text = if (isRemoveMode) "Remove ${tracksToProcess.size}" else "Add ${tracksToProcess.size}",
@@ -188,28 +189,14 @@ private fun TrackSelectionRow(
     val artworkUrl =
         remember(track) { ALBUM_COVER_URL + (track.album?.getCover(CoverSize.SMALL)?.uri ?: "") }
 
-    val background = when (isAlreadyInPlaylist) {
-        true -> {
-            when (isSelected) {
-                true -> MaterialTheme.colorScheme.onPrimaryFixedVariant
-                false -> MaterialTheme.colorScheme.background
-            }
-        }
-
-        false -> {
-            when (isSelected) {
-                true -> MaterialTheme.colorScheme.onPrimaryFixedVariant
-                false -> MaterialTheme.colorScheme.errorContainer
-            }
-        }
-    }
+    val background = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
             .clickable(onClick = onToggle)
             .background(color = background)
-            .clip(RoundedCornerShape(16.dp))
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -223,8 +210,8 @@ private fun TrackSelectionRow(
         }
 
         Surface(
-            shape = RoundedCornerShape(4.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = MaterialTheme.shapes.extraSmall,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
             modifier = Modifier.size(48.dp)
         ) {
             if (artworkUrl.isNotBlank()) {
@@ -238,7 +225,7 @@ private fun TrackSelectionRow(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
