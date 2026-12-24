@@ -956,4 +956,8 @@
     <string name="listenbrainz_invalid_token">ListenBrainz does not accept this token</string>
     <string name="listenbrainz_unreachable">Could not reach ListenBrainz</string>
     <string name="listenbrainz_storage_failed">Could not store the token on this phone</string>
+    <string name="lyrics_share">Share lyrics</string>
+    <string name="lyrics_share_select">Select lines</string>
+    <string name="lyrics_share_preview">Preview</string>
+    <string name="lyrics_share_failed">Could not share the lyrics</string>
 </resources>
