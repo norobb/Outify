@@ -902,4 +902,21 @@
     <string name="toast_removed_from_playlist">Removed from %1$s</string>
     <string name="toast_playlist_failed">Could not change %1$s</string>
     <string name="debug_share_logs">Share log files</string>
+    <!-- Alarm -->
+    <string name="alarm_title">Alarm</string>
+    <string name="alarm_settings_desc">Wake up to a playlist</string>
+    <string name="alarm_enabled">Alarm on</string>
+    <string name="alarm_next">Next: %1$s</string>
+    <string name="alarm_permission">Allow alarms and reminders</string>
+    <string name="alarm_permission_desc">Android needs this to ring at the exact time</string>
+    <string name="alarm_time">Time</string>
+    <string name="alarm_daily">Repeat daily</string>
+    <string name="alarm_playlist">Playlist</string>
+    <string name="alarm_shuffle">Shuffle</string>
+    <string name="alarm_volume">Target volume</string>
+    <string name="alarm_volume_value">%1$d%%</string>
+    <string name="alarm_ramp">Volume rises over</string>
+    <string name="alarm_ramp_value">%1$d min</string>
+    <string name="alarm_ringing">Wake up</string>
+    <string name="alarm_stop">Stop</string>
 </resources>

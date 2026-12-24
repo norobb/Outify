@@ -438,6 +438,36 @@ class SpircWrapper @Inject constructor(
         }
     }
 
+    /**
+     * For the alarm: loads [uri] on this phone, even while another Connect device plays.
+     * false: nothing could be started.
+     */
+    suspend fun loadHere(uri: String, shuffle: Boolean): Boolean {
+        if (offline.shouldHandle(uri, null, isUsable)) return offline.play(uri, null, shuffle)
+        if (offlineActive) offline.stop()
+        if (!awaitUsable() || !isUsable) return false
+        if (SoloistManager.isEnabled()) {
+            SoloistManager.ensureService()
+            val body = json.encodeToString(ConnectPlay(uri, shuffle = shuffle))
+            return withContext(Dispatchers.IO) {
+                playOnSoloist(
+                    state = SoloistManager.state,
+                    remoteDeviceId = { null },
+                    playOnDevice = { spClient.playOnDevice(it, body) },
+                )
+            } == SoloistPlayResult.Played
+        }
+        return synchronized(this) {
+            playByUser()
+            scope.launch { savedQueueRepository.setActiveQueueId(null) }
+            makeThisDeviceActive()
+            startForegroundPlaybackService()
+            applyAutoplay(autoplayEnabled)
+            val loaded = if (shuffle) Spirc.shuffleLoad(uri) else Spirc.load(uri, null)
+            loaded.also { watchAudioKey() }
+        }
+    }
+
     /** Logs and rejects a command that arrived while the runtime is unavailable. */
     private fun requireReady(command: String): Boolean {
         if (isUsable) return true

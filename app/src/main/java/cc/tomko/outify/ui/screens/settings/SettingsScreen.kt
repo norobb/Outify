@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.DownloadForOffline
@@ -55,6 +56,7 @@ fun SettingsScreen(
     openMiscSettings: () -> Unit,
     openAboutSettings: () -> Unit,
     openDownloads: () -> Unit = {},
+    openAlarm: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -127,6 +129,14 @@ fun SettingsScreen(
                         description = stringResource(R.string.offline_settings_desc),
                         icon = { Icon(Icons.Default.DownloadForOffline, contentDescription = null) },
                         onClick = openDownloads,
+                    )
+                }
+                entry {
+                    NavigationPreferenceEntry(
+                        title = { Text(stringResource(R.string.alarm_title)) },
+                        description = stringResource(R.string.alarm_settings_desc),
+                        icon = { Icon(Icons.Default.Alarm, contentDescription = null) },
+                        onClick = openAlarm,
                     )
                 }
             }
