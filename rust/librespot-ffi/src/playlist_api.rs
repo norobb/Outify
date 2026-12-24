@@ -12,7 +12,10 @@ use librespot_protocol::playlist4_external::{
     source_info::Client,
 };
 use protobuf::{Message, MessageField};
-use std::{collections::HashSet, time::Duration};
+use std::{
+    collections::{BTreeSet, HashSet},
+    time::Duration,
+};
 
 const PAGE: usize = 1000;
 
@@ -184,6 +187,56 @@ fn enter_library(content: &SelectedListContent, uri: &str, public: bool) -> Vec<
     }
 }
 
+/// A fresh, complete copy of one playlist.
+pub async fn read(session: &Session, id: &str) -> Result<SelectedListContent, Error> {
+    let path = format!("/playlist/v2/playlist/{}", playlist_id(id)?);
+    let expected = collection_session::identity(session)?;
+    snapshot(session, &expected, &path).await
+}
+
+/// Remove exactly these positions, but only while the playlist is still at `revision`.
+pub async fn remove_at(
+    session: &Session,
+    id: &str,
+    revision: &[u8],
+    indices: &[usize],
+) -> Result<(), Error> {
+    let path = format!("/playlist/v2/playlist/{}", playlist_id(id)?);
+    let expected = collection_session::identity(session)?;
+    let content = snapshot(session, &expected, &path).await?;
+    let ops = removals_at(&content, revision, indices)?;
+    edit(session, &expected, &path, &content, ops).await
+}
+
+fn removals_at(
+    content: &SelectedListContent,
+    revision: &[u8],
+    indices: &[usize],
+) -> Result<Vec<Op>, Error> {
+    if content.revision() != revision {
+        return Err(Error::failed_precondition("playlist changed since the scan"));
+    }
+    // Sorted and unique; applied backwards so earlier positions stay correct.
+    let indices: BTreeSet<_> = indices.iter().copied().collect();
+    if indices
+        .last()
+        .is_some_and(|&index| index >= content.contents.items.len())
+    {
+        return Err(Error::invalid_argument("position outside the playlist"));
+    }
+    Ok(indices.into_iter().rev().map(remove).collect())
+}
+
+fn remove(index: usize) -> Op {
+    let mut rem = Rem::new();
+    rem.set_from_index(index as i32);
+    rem.set_length(1);
+    let mut op = Op::new();
+    op.set_kind(Kind::REM);
+    op.rem = MessageField::some(rem);
+    op
+}
+
 /// Remove every requested occurrence, backwards so duplicate URIs keep correct indices.
 fn removals(content: &SelectedListContent, wanted: &HashSet<String>) -> Vec<Op> {
     content
@@ -194,16 +247,7 @@ fn removals(content: &SelectedListContent, wanted: &HashSet<String>) -> Vec<Op> 
         .rev()
         .filter_map(|(index, item)| {
             let uri = playlist_uri(item.uri()).unwrap_or_else(|_| item.uri().to_owned());
-            if !wanted.contains(&uri) {
-                return None;
-            }
-            let mut rem = Rem::new();
-            rem.set_from_index(index as i32);
-            rem.set_length(1);
-            let mut op = Op::new();
-            op.set_kind(Kind::REM);
-            op.rem = MessageField::some(rem);
-            Some(op)
+            wanted.contains(&uri).then(|| remove(index))
         })
         .collect()
 }
@@ -520,6 +564,20 @@ mod tests {
         assert_eq!(decoded.base_revision(), b"revision");
         assert!(decoded.want_resulting_revisions());
         assert!(removals(&snapshot, &HashSet::from([uri("track", 3)])).is_empty());
+    }
+
+    #[test]
+    fn removes_only_the_chosen_positions_of_an_unchanged_playlist() {
+        let track = uri("track", 1);
+        let content = page(0, 3, b"revision", &[track.clone(), track.clone(), track]);
+        let ops = removals_at(&content, b"revision", &[1, 2, 1]).unwrap();
+        assert_eq!(
+            ops.iter().map(|op| op.rem.from_index()).collect::<Vec<_>>(),
+            [2, 1]
+        );
+        assert!(removals_at(&content, b"revision", &[]).unwrap().is_empty());
+        assert!(removals_at(&content, b"newer", &[1]).is_err());
+        assert!(removals_at(&content, b"revision", &[3]).is_err());
     }
 
     #[test]
