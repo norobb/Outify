@@ -938,4 +938,22 @@
     <string name="alarm_ramp_value">%1$d min</string>
     <string name="alarm_ringing">Wake up</string>
     <string name="alarm_stop">Stop</string>
+
+    <!-- Scrobbling -->
+    <string name="section_scrobbling">Scrobbling</string>
+    <string name="settings_listenbrainz">ListenBrainz</string>
+    <string name="settings_listenbrainz_off">Off: tap to send what you hear on this phone to your profile</string>
+    <string name="settings_listenbrainz_connected">Connected as %1$s</string>
+    <string name="settings_listenbrainz_rejected">Token rejected: tap to enter a new one</string>
+    <plurals name="settings_listenbrainz_pending">
+        <item quantity="one">Connected as %1$s, %2$d listen waiting</item>
+        <item quantity="other">Connected as %1$s, %2$d listens waiting</item>
+    </plurals>
+    <string name="listenbrainz_dialog_text">Paste your user token from listenbrainz.org/settings. If ListenBrainz already imports your Spotify account, listens may show up twice. Disconnecting drops listens that were not sent yet.</string>
+    <string name="listenbrainz_token">User token</string>
+    <string name="listenbrainz_connect">Connect</string>
+    <string name="listenbrainz_disconnect">Disconnect</string>
+    <string name="listenbrainz_invalid_token">ListenBrainz does not accept this token</string>
+    <string name="listenbrainz_unreachable">Could not reach ListenBrainz</string>
+    <string name="listenbrainz_storage_failed">Could not store the token on this phone</string>
 </resources>

@@ -2,7 +2,8 @@
 
 Outify keeps its own record of what is played, on the phone, and uses it to
 personalise search (and, with later features, the home screen, shuffle and a
-recap). Nothing of it is sent anywhere.
+recap). Nothing of it is sent anywhere. Separately, and only if you connect it, plays
+are sent to your own account: see [SCROBBLING.md](./SCROBBLING.md).
 
 ## What is stored
 Table `play_history` in the app database (Room, schema 28):

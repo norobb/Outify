@@ -64,6 +64,7 @@ Third-party, open-source Android Spotify client with Material 3, using librespot
     - offline, the library shows what is downloaded, and your name and profile picture stay
 - Jams, queue, radio and synced lyrics
 - Alarm (Settings → Alarm): wake up to a playlist or your liked songs, with slowly rising volume
+- Optional scrobbling to ListenBrainz with your own token, see [SCROBBLING.md](./docs/SCROBBLING.md)
 
 **Finding music**
 - Search ranked by your listening taste: the version of a song closest to what you usually play comes first, and podcast searches show shows and episodes first
