@@ -159,6 +159,7 @@ class OfflinePlayback @Inject constructor(
         stateHolder.onOfflineDisplaced = { scope.launch { release() } }
     }
 
+    @OptIn(UnstableApi::class)
     private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(context)
         .setAudioAttributes(
             AudioAttributes.Builder()
