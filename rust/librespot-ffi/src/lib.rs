@@ -29,6 +29,7 @@ mod remote_playback;
 mod sync_request;
 mod native_request;
 mod playlist_api;
+mod playlist_cleanup;
 mod pathfinder;
 mod home;
 mod podcast_api;

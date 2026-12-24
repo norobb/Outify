@@ -16,6 +16,10 @@ import cc.tomko.outify.data.setting.GestureSetting
 import cc.tomko.outify.data.setting.GestureTrigger
 import cc.tomko.outify.data.setting.Side
 import cc.tomko.outify.lyrics.LyricsSource
+import cc.tomko.outify.playback.EqPoint
+import cc.tomko.outify.playback.EqualizerPreset
+import cc.tomko.outify.playback.decodeCurve
+import cc.tomko.outify.playback.encode
 import cc.tomko.outify.playback.model.Bitrate
 import cc.tomko.outify.playback.model.RepeatMode
 import cc.tomko.outify.ui.model.search.SearchHistoryItem
@@ -55,6 +59,9 @@ class SettingsRepository @Inject constructor(
         val BITRATE = stringPreferencesKey("bitrate")
         val CROSSFADE_MILLIS = intPreferencesKey("crossfade_millis")
         val DEVICE_NAME = stringPreferencesKey("device_name")
+        val EQUALIZER_ENABLED = booleanPreferencesKey("equalizer_enabled")
+        val EQUALIZER_PRESET = stringPreferencesKey("equalizer_preset")
+        val EQUALIZER_CUSTOM = stringPreferencesKey("equalizer_custom")
 
         val USER_ID = stringPreferencesKey("user_id")
         val USERNAME = stringPreferencesKey("username")
@@ -285,6 +292,31 @@ class SettingsRepository @Inject constructor(
 
     val deviceName = dataStore.data.map {
         it[Keys.DEVICE_NAME] ?: PlaybackSettings.Default.deviceName
+    }
+
+    val equalizer: Flow<EqualizerSettings> = dataStore.data.map { prefs ->
+        EqualizerSettings(
+            enabled = prefs[Keys.EQUALIZER_ENABLED] ?: false,
+            preset = EqualizerPreset.entries.firstOrNull { it.name == prefs[Keys.EQUALIZER_PRESET] }
+                ?: EqualizerPreset.FLAT,
+            custom = decodeCurve(prefs[Keys.EQUALIZER_CUSTOM].orEmpty()),
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setEqualizerEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.EQUALIZER_ENABLED] = enabled }
+    }
+
+    suspend fun setEqualizerPreset(preset: EqualizerPreset) {
+        dataStore.edit { it[Keys.EQUALIZER_PRESET] = preset.name }
+    }
+
+    /** Stores a hand-set curve and switches to it. */
+    suspend fun setEqualizerCustom(curve: List<EqPoint>) {
+        dataStore.edit {
+            it[Keys.EQUALIZER_CUSTOM] = curve.encode()
+            it[Keys.EQUALIZER_PRESET] = EqualizerPreset.CUSTOM.name
+        }
     }
 
     val showLyricsByDefault = dataStore.data.map {
@@ -665,6 +697,15 @@ data class InterfaceSettings(
 
     val showSystemNavigationPadding: Boolean = true,
 )
+
+data class EqualizerSettings(
+    val enabled: Boolean = false,
+    val preset: EqualizerPreset = EqualizerPreset.FLAT,
+    val custom: List<EqPoint> = emptyList(),
+) {
+    /** The curve in effect. */
+    val curve: List<EqPoint> get() = if (preset == EqualizerPreset.CUSTOM) custom else preset.curve
+}
 
 data class PlaybackSettings(
     val gapless: Boolean = true,

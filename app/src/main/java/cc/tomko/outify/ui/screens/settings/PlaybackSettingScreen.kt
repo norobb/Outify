@@ -10,9 +10,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.GraphicEq
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.filled.Healing
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Translate
@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import cc.tomko.outify.R
+import cc.tomko.outify.data.repository.EqualizerSettings
 import cc.tomko.outify.data.repository.PlaybackSettings
 import cc.tomko.outify.playback.model.Bitrate
 import cc.tomko.outify.ui.components.DropdownOption
@@ -57,8 +58,8 @@ import cc.tomko.outify.ui.components.SettingsSection
 import cc.tomko.outify.ui.components.SwitchPreferenceEntry
 import cc.tomko.outify.ui.components.TextInputPreferenceEntry
 import cc.tomko.outify.ui.viewmodel.settings.PlaybackSettingViewModel
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,6 +74,9 @@ fun PlaybackSettingScreen(
     val lyricsFallbackEnabled by viewModel.lyricsFallbackEnabled.collectAsState(initial = false)
     val autoplay by viewModel.autoplay.collectAsState(initial = true)
     val smartShuffle by viewModel.smartShuffle.collectAsState(initial = true)
+
+    val equalizer by viewModel.equalizer.collectAsState(initial = EqualizerSettings())
+    val equalizerDevice by viewModel.equalizerDevice.collectAsState()
 
     var crossfadeSecs by remember(settings.crossfadeMillis / 1_000) {
         mutableFloatStateOf(settings.crossfadeMillis.toFloat() / 1000f)
@@ -239,6 +243,16 @@ fun PlaybackSettingScreen(
                     }
                 }
             }
+        }
+
+        item {
+            EqualizerSettingsSection(
+                settings = equalizer,
+                device = equalizerDevice,
+                onEnabledChange = viewModel::setEqualizerEnabled,
+                onPresetChange = viewModel::setEqualizerPreset,
+                onCustomChange = viewModel::setEqualizerCustom,
+            )
         }
 
         item {

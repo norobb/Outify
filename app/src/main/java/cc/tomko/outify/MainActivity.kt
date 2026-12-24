@@ -182,6 +182,8 @@ class MainActivity : ComponentActivity() {
         }
 
         volumeController.start()
+        // A force stop drops the alarm.
+        cc.tomko.outify.alarm.AlarmScheduler.restore(this)
         lifecycleScope.launch { updater.checkAndInstall() }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)

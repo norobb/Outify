@@ -11,6 +11,8 @@ import cc.tomko.outify.data.repository.LikedRepository
 import cc.tomko.outify.data.repository.PendingBackupImport
 import cc.tomko.outify.data.repository.SavedQueueRepository
 import cc.tomko.outify.data.repository.SettingsRepository
+import cc.tomko.outify.scrobbling.ConnectResult
+import cc.tomko.outify.scrobbling.Scrobbler
 import cc.tomko.outify.services.SyncNotificationManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -45,6 +47,7 @@ class MiscSettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val backupRepository: BackupRepository,
     private val savedQueueRepository: SavedQueueRepository,
+    private val scrobbler: Scrobbler,
 ) : ViewModel() {
 
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
@@ -58,6 +61,30 @@ class MiscSettingsViewModel @Inject constructor(
 
     private val _backupStatus = MutableStateFlow<BackupStatus>(BackupStatus.Idle)
     val backupStatus: StateFlow<BackupStatus> = _backupStatus.asStateFlow()
+
+    val scrobbling = scrobbler.status
+
+    private val _connecting = MutableStateFlow(false)
+    val connecting: StateFlow<Boolean> = _connecting.asStateFlow()
+
+    private val _connectResult = MutableStateFlow<ConnectResult?>(null)
+    val connectResult: StateFlow<ConnectResult?> = _connectResult.asStateFlow()
+
+    fun connectScrobbling(token: String) {
+        if (_connecting.value) return
+        _connecting.value = true
+        _connectResult.value = null
+        viewModelScope.launch {
+            _connectResult.value = scrobbler.connect(token)
+            _connecting.value = false
+        }
+    }
+
+    fun clearConnectResult() {
+        _connectResult.value = null
+    }
+
+    fun disconnectScrobbling() = scrobbler.disconnect()
 
     fun setScreenshotMode(enabled: Boolean) {
         viewModelScope.launch {

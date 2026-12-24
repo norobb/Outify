@@ -40,6 +40,7 @@ import cc.tomko.outify.ui.components.bottomsheet.permissions.NotificationPermiss
 import cc.tomko.outify.ui.components.bottomsheet.playback.LyricsBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.playback.PlaybackDevicesBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.playlist.AddToPlaylistBottomSheet
+import cc.tomko.outify.ui.components.bottomsheet.playlist.CleanUpPlaylistBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.playlist.CreatePlaylistBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.playlist.PlaylistInfoBottomSheet
 import cc.tomko.outify.ui.components.bottomsheet.recommendation.RecommendationConfigBottomSheet
@@ -48,6 +49,7 @@ import cc.tomko.outify.ui.components.bottomsheet.widget.AddToWidgetBottomSheet
 import cc.tomko.outify.ui.components.navigation.Route
 import cc.tomko.outify.ui.viewmodel.bottomsheet.AddToPlaylistViewModel
 import cc.tomko.outify.ui.viewmodel.bottomsheet.AddToWidgetViewModel
+import cc.tomko.outify.ui.viewmodel.bottomsheet.CleanUpPlaylistViewModel
 import cc.tomko.outify.ui.viewmodel.bottomsheet.CreatePlaylistViewModel
 import cc.tomko.outify.ui.viewmodel.bottomsheet.JamInfoViewModel
 import cc.tomko.outify.ui.viewmodel.bottomsheet.LyricsViewModel
@@ -205,6 +207,18 @@ fun GlobalPopupHost(
                     onAddToQueue = { addToQueue(popup.playlist.toOutifyUri()) },
                     onPlayNext = { playNext(popup.playlist.toOutifyUri()) },
                     onToggleLike = { toggleLike(popup.playlist.toOutifyUri()) },
+                    onCleanUp = if (popup.playlist.capabilities.canEditItems) {
+                        { GlobalPopupController.show(PopupSpec.CleanUpPlaylist(popup.playlist)) }
+                    } else null,
+                )
+            }
+
+            is PopupSpec.CleanUpPlaylist -> {
+                val cleanUpViewModel: CleanUpPlaylistViewModel = hiltViewModel(key = popup.id)
+                CleanUpPlaylistBottomSheet(
+                    viewModel = cleanUpViewModel,
+                    playlist = popup.playlist,
+                    onDismiss = { GlobalPopupController.dismiss(popup.id) },
                 )
             }
 

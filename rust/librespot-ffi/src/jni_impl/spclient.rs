@@ -1,6 +1,6 @@
 use jni::{
     JNIEnv,
-    objects::{JClass, JObjectArray, JString},
+    objects::{JClass, JIntArray, JObjectArray, JString},
     sys::{jboolean, jint, jobjectArray, jstring},
 };
 use librespot_core::{SpotifyId, SpotifyUri};
@@ -1272,5 +1272,88 @@ pub extern "system" fn get_episode_video_manifest(
         Ok(Some(json)) => blend_result(&mut env, Ok(json)),
         Ok(None) => std::ptr::null_mut(),
         Err(error) => blend_result(&mut env, Err(error)),
+    }
+}
+
+/// JSON `{revision, items}` of duplicate and unavailable entries, or null on any failure.
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_scanPlaylist")]
+pub extern "system" fn scan_playlist(
+    mut env: JNIEnv,
+    _class: JClass,
+    playlist_id: JString,
+) -> jstring {
+    let playlist_id: String = match env.get_string(&playlist_id) {
+        Ok(p) => p.into(),
+        Err(e) => {
+            error!("jni get_string failed for scan_playlist id: {e}");
+            return std::ptr::null_mut();
+        }
+    };
+
+    let result = crate::network_rt().block_on(async {
+        let session = crate::session::with_session(Clone::clone)?;
+        let scan = crate::playlist_cleanup::scan(&session, &playlist_id).await?;
+        Ok::<_, librespot_core::Error>(serde_json::to_string(&scan)?)
+    });
+
+    match result.map(|json| env.new_string(json)) {
+        Ok(Ok(json)) => json.into_raw(),
+        Ok(Err(e)) => {
+            error!("jni new_string failed for scan_playlist: {e}");
+            std::ptr::null_mut()
+        }
+        Err(e) => {
+            error!("scan_playlist failed: {e}");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_removePlaylistPositions")]
+pub extern "system" fn remove_playlist_positions(
+    mut env: JNIEnv,
+    _class: JClass,
+    playlist_id: JString,
+    revision: JString,
+    positions: JIntArray,
+) -> jboolean {
+    let (Ok(playlist_id), Ok(revision)) = (
+        env.get_string(&playlist_id).map(String::from),
+        env.get_string(&revision).map(String::from),
+    ) else {
+        error!("jni get_string failed for remove_playlist_positions");
+        return 0;
+    };
+    let mut values = match env.get_array_length(&positions) {
+        Ok(length) => vec![0; length as usize],
+        Err(e) => {
+            error!("jni array length failed for remove_playlist_positions: {e}");
+            return 0;
+        }
+    };
+    if let Err(e) = env.get_int_array_region(&positions, 0, &mut values) {
+        error!("jni array read failed for remove_playlist_positions: {e}");
+        return 0;
+    }
+    let Ok(positions) = values
+        .into_iter()
+        .map(usize::try_from)
+        .collect::<Result<Vec<_>, _>>()
+    else {
+        error!("remove_playlist_positions got a negative position");
+        return 0;
+    };
+
+    let result = crate::network_rt().block_on(async {
+        let session = crate::session::with_session(Clone::clone)?;
+        crate::playlist_cleanup::remove(&session, &playlist_id, &revision, &positions).await
+    });
+
+    match result {
+        Ok(()) => 1,
+        Err(e) => {
+            error!("remove_playlist_positions failed: {e}");
+            0
+        }
     }
 }

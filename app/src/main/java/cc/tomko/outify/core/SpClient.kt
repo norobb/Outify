@@ -154,6 +154,21 @@ class SpClient @Inject constructor() {
     external fun deleteFromPlaylist(playlist_id: String, track_uris: Array<String>): Boolean
 
     /**
+     * Looks for duplicate and no longer available songs.
+     * Returns JSON {revision, items:[{index, uri, name, artist, reason}]}, or null on failure.
+     */
+    external fun scanPlaylist(playlistId: String): String?
+
+    /**
+     * Removes exactly these positions, only while the playlist is still at [revision].
+     */
+    external fun removePlaylistPositions(
+        playlistId: String,
+        revision: String,
+        positions: IntArray,
+    ): Boolean
+
+    /**
      * Creates new playlist.
      * Uses playback login.
      * For it to be collaborative, public has to be false

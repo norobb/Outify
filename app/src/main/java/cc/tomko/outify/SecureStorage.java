@@ -29,7 +29,9 @@ public final class SecureStorage {
     public enum Keys {
         ACCESS_TOKEN("access_token"),
         REFRESH_TOKEN("refresh_token"),
-        ACCESS_TOKEN_EXPIRATION("access_token_expiration");
+        ACCESS_TOKEN_EXPIRATION("access_token_expiration"),
+        LISTENBRAINZ_TOKEN("listenbrainz_token"),
+        LISTENBRAINZ_USER("listenbrainz_user");
 
         private final String internalName;
 

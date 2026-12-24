@@ -88,6 +88,9 @@ sealed interface Route : NavKey {
     data object DownloadsScreen : Route, NavKey
 
     @Serializable
+    data object AlarmScreen : Route, NavKey
+
+    @Serializable
     data object DebugScreen : Route, NavKey
 
     /** Outify's yearly / monthly listening recap ("Wrapped"). */

@@ -67,6 +67,9 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
     lateinit var tasteProfile: cc.tomko.outify.data.repository.TasteProfile
 
     @Inject
+    lateinit var scrobbler: cc.tomko.outify.scrobbling.Scrobbler
+
+    @Inject
     lateinit var settingsRepository: SettingsRepository
 
     @Inject
@@ -110,6 +113,8 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
                 .show()
         }
 
+        cc.tomko.outify.playback.MusicAudioSession.announce(this)
+
         // Soloist must know whether it is enabled before Spirc decides on auto transfer.
         cc.tomko.outify.soloist.SoloistManager.init(applicationContext)
 
@@ -131,11 +136,18 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
         }
 
         appScope.launch {
+            settingsRepository.equalizer.collect {
+                cc.tomko.outify.playback.MusicEqualizer.apply(applicationContext, it.enabled, it.curve)
+            }
+        }
+
+        appScope.launch {
             LibrespotFfi.libInit(applicationContext, BuildConfig.DEBUG)
             spircController.start()
             userProfileCache.start(appScope)
         }
         tasteProfile.startRecording(appScope)
         audioDramas.startTracking(appScope)
+        scrobbler.start()
     }
 }

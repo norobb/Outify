@@ -6,7 +6,7 @@ use librespot_protocol::{
         BatchedEntityRequest, BatchedExtensionResponse, EntityRequest, ExtensionQuery,
     },
     extension_kind::ExtensionKind,
-    metadata::Track as TrackMessage,
+    metadata::{Episode as EpisodeMessage, Track as TrackMessage},
 };
 use protobuf::{EnumOrUnknown, Message};
 use std::collections::{HashMap, HashSet};
@@ -21,7 +21,7 @@ pub async fn tracks(session: &Session, uris: &[String]) -> Result<Vec<TrackJson>
     .await
 }
 
-async fn collect_tracks<F, R>(uris: &[String], mut fetch: F) -> Result<Vec<TrackJson>, Error>
+async fn collect_tracks<F, R>(uris: &[String], fetch: F) -> Result<Vec<TrackJson>, Error>
 where
     F: FnMut(BatchedEntityRequest) -> R,
     R: Future<Output = Result<BatchedExtensionResponse, Error>>,
@@ -39,16 +39,48 @@ where
             "batch metadata requires Spotify track URIs",
         ));
     }
-    let mut tracks = HashMap::new();
+    let mut tracks = collect(&uris, ExtensionKind::TRACK_V4, decode_track, fetch).await?;
+    Ok(uris
+        .into_iter()
+        .filter_map(|uri| tracks.remove(uri))
+        .collect())
+}
+
+/// Batched extended metadata by URI. Only entities Spotify answers with 404/410 are missing
+/// from the result (`decode` returns `None` for them); everything else unexpected is an error.
+pub async fn entities<T>(
+    session: &Session,
+    uris: &[&String],
+    kind: ExtensionKind,
+    decode: fn(EntityExtensionData) -> Result<Option<T>, Error>,
+) -> Result<HashMap<String, T>, Error> {
+    collect(uris, kind, decode, |request| async move {
+        crate::sync_request::paced(|| session.spclient().get_extended_metadata(request.clone()))
+            .await
+    })
+    .await
+}
+
+async fn collect<T, F, R>(
+    uris: &[&String],
+    kind: ExtensionKind,
+    decode: fn(EntityExtensionData) -> Result<Option<T>, Error>,
+    mut fetch: F,
+) -> Result<HashMap<String, T>, Error>
+where
+    F: FnMut(BatchedEntityRequest) -> R,
+    R: Future<Output = Result<BatchedExtensionResponse, Error>>,
+{
+    let mut entities = HashMap::new();
     for batch in uris.chunks(BATCH_SIZE) {
-        debug!("metadata: fetching a batch of {} tracks", batch.len());
+        debug!("metadata: fetching a batch of {} entities", batch.len());
         let request = BatchedEntityRequest {
             entity_request: batch
                 .iter()
                 .map(|uri| EntityRequest {
                     entity_uri: (*uri).clone(),
                     query: vec![ExtensionQuery {
-                        extension_kind: EnumOrUnknown::new(ExtensionKind::TRACK_V4),
+                        extension_kind: EnumOrUnknown::new(kind),
                         ..Default::default()
                     }],
                     ..Default::default()
@@ -68,46 +100,69 @@ where
                 continue;
             }
             answered.insert(uri.clone());
-            if let Some(track) = decode_track(entity)? {
-                tracks.insert(uri, track);
+            if let Some(value) = decode(entity)? {
+                entities.insert(uri, value);
             }
         }
         if answered.len() != batch.len() {
-            return Err(Error::data_loss(
-                "track metadata batch response is incomplete",
-            ));
+            return Err(Error::data_loss("metadata batch response is incomplete"));
         }
     }
-    Ok(uris
-        .into_iter()
-        .filter_map(|uri| tracks.remove(uri))
-        .collect())
+    Ok(entities)
 }
 
-fn decode_track(entity: EntityExtensionData) -> Result<Option<TrackJson>, Error> {
+/// The payload of one batched entity, `None` if Spotify no longer has it.
+fn payload(entity: &EntityExtensionData) -> Result<Option<&[u8]>, Error> {
     let status = entity.header.status_code;
     if status == 404 || status == 410 {
         return Ok(None);
     }
     if status != 0 && !(200..300).contains(&status) {
         return Err(if status == 429 {
-            Error::resource_exhausted("track metadata batch was rate limited")
+            Error::resource_exhausted("metadata batch was rate limited")
         } else {
-            Error::unavailable(format!("track metadata entity failed with status {status}"))
+            Error::unavailable(format!("metadata entity failed with status {status}"))
         });
     }
     let data = entity
         .extension_data
         .as_ref()
-        .ok_or_else(|| Error::data_loss("track metadata entity has no data"))?;
-    let message = TrackMessage::parse_from_bytes(&data.value)?;
+        .ok_or_else(|| Error::data_loss("metadata entity has no data"))?;
+    Ok(Some(&data.value))
+}
+
+pub fn decode_full_track(
+    entity: EntityExtensionData,
+) -> Result<Option<librespot_metadata::Track>, Error> {
+    let Some(data) = payload(&entity)? else {
+        return Ok(None);
+    };
+    let message = TrackMessage::parse_from_bytes(data)?;
     let track = librespot_metadata::Track::try_from(&message)?;
     if track.id.to_uri() != entity.entity_uri {
         return Err(Error::data_loss(
             "track metadata URI does not match its entity",
         ));
     }
-    Ok(Some(TrackJson::from(&track)))
+    Ok(Some(track))
+}
+
+/// Episode name and show name.
+pub fn decode_episode_title(
+    entity: EntityExtensionData,
+) -> Result<Option<(String, String)>, Error> {
+    let Some(data) = payload(&entity)? else {
+        return Ok(None);
+    };
+    let episode = EpisodeMessage::parse_from_bytes(data)?;
+    Ok(Some((
+        episode.name().to_owned(),
+        episode.show.name().to_owned(),
+    )))
+}
+
+fn decode_track(entity: EntityExtensionData) -> Result<Option<TrackJson>, Error> {
+    Ok(decode_full_track(entity)?.map(|track| TrackJson::from(&track)))
 }
 
 #[cfg(test)]

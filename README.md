@@ -58,10 +58,14 @@ Third-party, open-source Android Spotify client with Material 3, using librespot
 - Streaming through librespot, or through Spotify Soloist (Spotify's official player) for accounts that librespot can no longer stream, with quality up to lossless, see [SOLOIST.md](./docs/SOLOIST.md)
 - Autoplay: after a single song, album or playlist, similar music keeps playing
 - Smart shuffle for downloaded music: spreads out songs by the same artist and plays recently heard songs later
+- Equalizer with presets and per-band sliders for music from librespot, Soloist and downloads
 - Offline listening (alpha): download playlists, albums and liked songs in AAC or lossless FLAC, see [OFFLINE.md](./docs/OFFLINE.md)
     - downloads run in the background and are never shown as playback; your own music keeps playing
     - offline, the library shows what is downloaded, and your name and profile picture stay
 - Jams, queue, radio and synced lyrics
+- Alarm (Settings → Alarm): wake up to a playlist or your liked songs, with slowly rising volume
+- Optional scrobbling to ListenBrainz with your own token, see [SCROBBLING.md](./docs/SCROBBLING.md)
+- Share up to five lyrics lines as an image card with the cover and its colours
 
 **Finding music**
 - Search ranked by your listening taste: the version of a song closest to what you usually play comes first, and podcast searches show shows and episodes first

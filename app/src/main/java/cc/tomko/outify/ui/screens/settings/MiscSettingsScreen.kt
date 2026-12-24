@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Screenshot
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -37,8 +39,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,8 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -55,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.R
 import cc.tomko.outify.data.repository.OutifyBackup
 import cc.tomko.outify.data.setting.LocalUiSettings
+import cc.tomko.outify.scrobbling.ConnectResult
 import cc.tomko.outify.ui.components.NavigationPreferenceEntry
 import cc.tomko.outify.ui.components.PreferenceEntry
 import cc.tomko.outify.ui.components.SettingsScaffold
@@ -172,6 +180,15 @@ fun MiscSettingsScreen(
                         onImport = { importLauncher.launch(arrayOf("*/*")) }
                     )
                 }
+            }
+        }
+
+        item {
+            SettingsSection(
+                title = stringResource(R.string.section_scrobbling),
+                icon = Icons.Default.GraphicEq
+            ) {
+                entry { ScrobblingEntry(viewModel) }
             }
         }
 
@@ -386,6 +403,85 @@ private fun BusyRow(text: String) {
             color = MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+@Composable
+private fun ScrobblingEntry(viewModel: MiscSettingsViewModel) {
+    val status by viewModel.scrobbling.collectAsStateWithLifecycle()
+    var showDialog by remember { mutableStateOf(false) }
+    val userName = status.userName
+
+    PreferenceEntry(
+        title = { Text(stringResource(R.string.settings_listenbrainz)) },
+        description = when {
+            userName == null -> stringResource(R.string.settings_listenbrainz_off)
+            status.tokenRejected -> stringResource(R.string.settings_listenbrainz_rejected)
+            status.pending > 0 -> pluralStringResource(
+                R.plurals.settings_listenbrainz_pending, status.pending, userName, status.pending
+            )
+            else -> stringResource(R.string.settings_listenbrainz_connected, userName)
+        },
+        icon = { Icon(Icons.Default.GraphicEq, contentDescription = null) },
+        onClick = {
+            viewModel.clearConnectResult()
+            showDialog = true
+        },
+    )
+    if (showDialog) ListenBrainzDialog(viewModel, connected = userName != null) { showDialog = false }
+}
+
+@Composable
+private fun ListenBrainzDialog(
+    viewModel: MiscSettingsViewModel,
+    connected: Boolean,
+    onDismiss: () -> Unit,
+) {
+    // Not saveable: the token is a secret and stays out of the saved instance state.
+    var token by remember { mutableStateOf("") }
+    val connecting by viewModel.connecting.collectAsStateWithLifecycle()
+    val result by viewModel.connectResult.collectAsStateWithLifecycle()
+    val error = when (result) {
+        ConnectResult.INVALID_TOKEN -> R.string.listenbrainz_invalid_token
+        ConnectResult.UNREACHABLE -> R.string.listenbrainz_unreachable
+        ConnectResult.STORAGE_FAILED -> R.string.listenbrainz_storage_failed
+        else -> null
+    }
+    LaunchedEffect(result) { if (result == ConnectResult.CONNECTED) onDismiss() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_listenbrainz)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.listenbrainz_dialog_text))
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it },
+                    label = { Text(stringResource(R.string.listenbrainz_token)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    isError = error != null,
+                    supportingText = error?.let { { Text(stringResource(it)) } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (connected) TextButton(
+                    onClick = {
+                        viewModel.disconnectScrobbling()
+                        onDismiss()
+                    }
+                ) { Text(stringResource(R.string.listenbrainz_disconnect)) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { viewModel.connectScrobbling(token) },
+                enabled = token.isNotBlank() && !connecting,
+            ) { Text(stringResource(R.string.listenbrainz_connect)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
 }
 
 /** Android leaves links of a site the app does not own switched off; only the user can allow them. */

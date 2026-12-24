@@ -14,6 +14,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import cc.tomko.outify.core.spirc.QueueTrackDto
 import cc.tomko.outify.playback.PlaybackStateHolder
+import cc.tomko.outify.playback.MusicAudioSession
 import cc.tomko.outify.playback.model.RepeatMode
 import cc.tomko.outify.services.PlaybackService
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -158,6 +159,7 @@ class OfflinePlayback @Inject constructor(
         stateHolder.onOfflineDisplaced = { scope.launch { release() } }
     }
 
+    @OptIn(UnstableApi::class)
     private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(context)
         .setAudioAttributes(
             AudioAttributes.Builder()
@@ -170,6 +172,7 @@ class OfflinePlayback @Inject constructor(
         .setWakeMode(C.WAKE_MODE_LOCAL)
         .build()
         .also { exo ->
+            exo.audioSessionId = MusicAudioSession.id(context)
             exo.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
                     publish()

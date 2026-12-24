@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -72,6 +73,7 @@ fun PlaylistInfoBottomSheet(
     onAddToQueue: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onToggleLike: (() -> Unit)? = null,
+    onCleanUp: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -258,6 +260,20 @@ fun PlaylistInfoBottomSheet(
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (onCleanUp != null) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                ActionCard(
+                    icon = Icons.Default.CleaningServices,
+                    title = stringResource(R.string.cleanup_title),
+                    subtitle = stringResource(R.string.cleanup_subtitle),
+                    onClick = {
+                        onCleanUp()
+                        onDismiss()
+                    }
                 )
             }
 

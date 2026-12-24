@@ -280,6 +280,9 @@ fun SharedTransitionScope.NavigationRoot(
                     openDownloads = {
                         backStack.add(Route.DownloadsScreen)
                     },
+                    openAlarm = {
+                        backStack.add(Route.AlarmScreen)
+                    },
                     openAboutSettings = {
                         backStack.add(Route.AboutScreen)
                     },
@@ -368,6 +371,13 @@ fun SharedTransitionScope.NavigationRoot(
                             else -> backStack.add(Route.PlaylistScreen(uri))
                         }
                     },
+                )
+            }
+
+            entry<Route.AlarmScreen> {
+                cc.tomko.outify.ui.screens.settings.AlarmScreen(
+                    viewModel = hiltViewModel(),
+                    onNavigateBack = { backStack.popKeepingRoot() },
                 )
             }
 

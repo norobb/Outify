@@ -49,6 +49,9 @@ data class BackupPreferences(
     val autoTransfer: Boolean? = null,
     val bitrate: String? = null,
     val crossfadeMillis: Int? = null,
+    val equalizerEnabled: Boolean? = null,
+    val equalizerPreset: String? = null,
+    val equalizerCustom: String? = null,
     val deviceName: String? = null,
     val forwardDurationMs: Long? = null,
     val userId: String? = null,
@@ -115,6 +118,9 @@ class BackupRepository @Inject constructor(
                 autoTransfer = prefs[SettingsRepository.Keys.AUTO_TRANSFER],
                 bitrate = prefs[SettingsRepository.Keys.BITRATE],
                 crossfadeMillis = prefs[SettingsRepository.Keys.CROSSFADE_MILLIS],
+                equalizerEnabled = prefs[SettingsRepository.Keys.EQUALIZER_ENABLED],
+                equalizerPreset = prefs[SettingsRepository.Keys.EQUALIZER_PRESET],
+                equalizerCustom = prefs[SettingsRepository.Keys.EQUALIZER_CUSTOM],
                 deviceName = prefs[SettingsRepository.Keys.DEVICE_NAME],
                 forwardDurationMs = prefs[SettingsRepository.Keys.Playback.FORWARD_DURATION_MS],
                 userId = prefs[SettingsRepository.Keys.USER_ID],
@@ -191,6 +197,9 @@ class BackupRepository @Inject constructor(
             prefs.autoTransfer?.let { data[SettingsRepository.Keys.AUTO_TRANSFER] = it }
             prefs.bitrate?.let { data[SettingsRepository.Keys.BITRATE] = it }
             prefs.crossfadeMillis?.let { data[SettingsRepository.Keys.CROSSFADE_MILLIS] = it }
+            prefs.equalizerEnabled?.let { data[SettingsRepository.Keys.EQUALIZER_ENABLED] = it }
+            prefs.equalizerPreset?.let { data[SettingsRepository.Keys.EQUALIZER_PRESET] = it }
+            prefs.equalizerCustom?.let { data[SettingsRepository.Keys.EQUALIZER_CUSTOM] = it }
             prefs.deviceName?.let { data[SettingsRepository.Keys.DEVICE_NAME] = it }
             prefs.forwardDurationMs?.let {
                 data[SettingsRepository.Keys.Playback.FORWARD_DURATION_MS] = it

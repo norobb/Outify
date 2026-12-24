@@ -12,6 +12,7 @@ import android.media.AudioTrack
 import android.media.PlaybackParams
 import android.system.Os
 import android.util.Log
+import cc.tomko.outify.playback.MusicAudioSession
 import androidx.core.content.ContextCompat
 import java.io.BufferedInputStream
 import java.io.DataInputStream
@@ -227,6 +228,7 @@ object SoloistAudio {
             // Room for the highest speed; applySpeed keeps what is used of it small.
             .setBufferSizeInBytes(min * 2 * MAX_SPEED.toInt())
             .setTransferMode(AudioTrack.MODE_STREAM)
+            .setSessionId(MusicAudioSession.id(app))
             .build()
             .also {
                 if (ducked) it.setVolume(DUCK_VOLUME)
