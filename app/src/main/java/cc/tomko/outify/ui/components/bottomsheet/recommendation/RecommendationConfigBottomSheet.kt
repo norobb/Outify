@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cc.tomko.outify.R
 import cc.tomko.outify.core.model.Track
 import cc.tomko.outify.reccobeats.RecommendationConfig
@@ -67,7 +66,6 @@ fun RecommendationConfigBottomSheet(
             }
         },
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         LazyColumn(
             modifier = Modifier
@@ -91,6 +89,7 @@ fun RecommendationConfigBottomSheet(
                     )
 
                     Button(
+                        shapes = ButtonDefaults.shapes(),
                         onClick = {
                             onSubmit(
                                 RecommendationConfig(
@@ -287,7 +286,7 @@ fun EmojiSlider(
         ) {
             Text(
                 text = minEmoji,
-                fontSize = 22.sp,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.alpha(if (isValueSet) 1f else 0.35f)
             )
 
@@ -337,7 +336,7 @@ fun EmojiSlider(
 
             Text(
                 text = maxEmoji,
-                fontSize = 22.sp,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.alpha(if (isValueSet) 1f else 0.35f)
             )
         }

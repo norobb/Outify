@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -386,13 +387,13 @@ fun DownloadsScreen(
             title = { Text(stringResource(R.string.offline_remove_title)) },
             text = { Text(stringResource(R.string.offline_remove_text, collection.name)) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                     viewModel.remove(collection.uri)
                     removing = null
                 }) { Text(stringResource(R.string.offline_remove)) }
             },
             dismissButton = {
-                TextButton(onClick = { removing = null }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { removing = null }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -403,13 +404,13 @@ fun DownloadsScreen(
             title = { Text(stringResource(R.string.offline_remove_all)) },
             text = { Text(stringResource(R.string.offline_remove_all_text)) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                     viewModel.removeAll()
                     confirmClear = false
                 }) { Text(stringResource(R.string.offline_remove)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmClear = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }

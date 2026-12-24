@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
@@ -72,6 +71,7 @@ import cc.tomko.outify.R
 import cc.tomko.outify.core.jam.Jam
 import cc.tomko.outify.data.setting.LocalUiSettings
 import cc.tomko.outify.ui.components.SmartImage
+import cc.tomko.outify.ui.components.segmentedShape
 import cc.tomko.outify.ui.viewmodel.bottomsheet.JamAction
 import cc.tomko.outify.ui.viewmodel.bottomsheet.PlaybackDevicesViewModel
 import com.google.zxing.BarcodeFormat
@@ -162,7 +162,7 @@ fun JamManageBottomSheet(
                     val member = members[index]
                     JamMemberRow(
                         member = member,
-                        shape = segmentShape(index, members.size),
+                        shape = segmentedShape(index, members.size),
                         canKick = session.isHost && !member.isYou,
                         onKick = { viewModel.kickMember(member) },
                     )
@@ -333,7 +333,7 @@ private fun JamAvatar(
 @Composable
 private fun JamErrorBanner(message: String) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
     ) {
@@ -366,7 +366,7 @@ private fun JamStartCard(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
@@ -391,6 +391,7 @@ private fun JamStartCard(
         }
 
         Button(
+            shapes = ButtonDefaults.shapes(),
             onClick = onStart,
             enabled = enabled,
             modifier = Modifier
@@ -421,20 +422,6 @@ private fun JamStartCard(
 }
 
 /* In a Jam */
-
-/** Large outer corners on the first/last row, small inner corners in between. */
-private fun segmentShape(index: Int, count: Int): Shape {
-    val big = 24.dp
-    val small = 6.dp
-    val top = if (index == 0) big else small
-    val bottom = if (index == count - 1) big else small
-    return RoundedCornerShape(
-        topStart = top,
-        topEnd = top,
-        bottomStart = bottom,
-        bottomEnd = bottom
-    )
-}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -533,6 +520,7 @@ private fun JamActions(
     ) {
         if (isHost) {
             FilledTonalButton(
+                shapes = ButtonDefaults.shapes(),
                 onClick = onInvite,
                 enabled = !busy,
                 modifier = Modifier
@@ -561,6 +549,7 @@ private fun JamActions(
         }
 
         Button(
+            shapes = ButtonDefaults.shapes(),
             onClick = onLeave,
             enabled = !busy,
             colors = ButtonDefaults.buttonColors(
@@ -610,8 +599,6 @@ private fun JamInviteDialog(url: String, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(32.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         icon = { Icon(Icons.Default.QrCode2, contentDescription = null) },
         title = { Text(stringResource(R.string.jam_invite_title)) },
         text = {
@@ -628,7 +615,7 @@ private fun JamInviteDialog(url: String, onDismiss: () -> Unit) {
                 )
                 // QR codes need a light background + quiet zone to scan reliably,
                 // regardless of the app theme.
-                Surface(shape = RoundedCornerShape(24.dp), color = Color.White) {
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = Color.White) {
                     QrCode(
                         content = url,
                         modifier = Modifier
@@ -640,6 +627,7 @@ private fun JamInviteDialog(url: String, onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(
+                shapes = ButtonDefaults.shapes(),
                 onClick = {
                     scope.launch {
                         clipboard.setClipEntry(
@@ -659,7 +647,7 @@ private fun JamInviteDialog(url: String, onDismiss: () -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         },
     )
 }

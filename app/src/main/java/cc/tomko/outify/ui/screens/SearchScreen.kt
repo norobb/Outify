@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -42,12 +40,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +53,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -72,7 +71,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -297,7 +295,10 @@ fun SharedTransitionScope.SearchScreen(
                             modifier = Modifier.weight(1f),
                             focusRequests = focusRequests,
                         )
-                        IconButton(onClick = { showAdvancedSheet = true }) {
+                        IconButton(
+                            onClick = { showAdvancedSheet = true },
+                            modifier = Modifier.padding(top = 8.dp) // the search bar's own top inset
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Tune,
                                 contentDescription = stringResource(R.string.cd_advanced_search),
@@ -356,7 +357,7 @@ fun SharedTransitionScope.SearchScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             var confirmClear by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                            TextButton(onClick = { confirmClear = true }) {
+                            TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmClear = true }) {
                                 Text(stringResource(R.string.clear_all))
                             }
                             if (confirmClear) cc.tomko.outify.ui.components.ConfirmDialog(
@@ -891,17 +892,15 @@ fun SharedTransitionScope.SearchScreen(
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
             ) {
-                FloatingActionButton(
+                SmallFloatingActionButton(
                     onClick = {
                         scope.launch {
                             listState.scrollToItem(0)
                         }
                     },
-                    shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
                         .padding(end = 16.dp, bottom = fabBottomPadding(currentTrack != null))
-                        .size(40.dp)
                 ) {
                     Icon(
                         Icons.Default.KeyboardArrowUp,
@@ -1035,33 +1034,15 @@ fun FiltersBar(
                 selected = selected,
                 onClick = onClick,
                 label = label,
-                shape = RoundedCornerShape(20.dp),
-                leadingIcon = {
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(12.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    } else {
-                        Spacer(modifier = Modifier.width(4.dp))
+                leadingIcon = if (selected) {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                        )
                     }
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
-                    // unselected colors fall back to defaults
-                )
+                } else null
             )
         }
 
@@ -1200,13 +1181,13 @@ private fun AdvancedSearchContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
-            TextButton(onClick = {
+            TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                 title = ""; artist = ""; album = ""
                 year = ""; genre = ""; label = ""
                 matchAll = true
             }) { Text(stringResource(R.string.common_clear)) }
             Spacer(Modifier.width(12.dp))
-            Button(onClick = {
+            Button(shapes = ButtonDefaults.shapes(), onClick = {
                 val advancedQuery = buildAdvancedQuery(
                     title, artist, album, year, genre, label, matchAll
                 )

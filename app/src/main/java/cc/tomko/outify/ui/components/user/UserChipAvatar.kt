@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -28,7 +29,7 @@ fun UserChipAvatar(
             .clip(MaterialShapes.Circle.toShape())
     ) {
         Surface(
-            tonalElevation = 12.dp
+            color = MaterialTheme.colorScheme.surfaceContainerHighest
         ) {
             SmartImage(
                 url = artworkUrl,

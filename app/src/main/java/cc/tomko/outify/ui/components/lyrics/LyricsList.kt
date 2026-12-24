@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cc.tomko.outify.core.model.LyricLine
 import cc.tomko.outify.ui.components.bottomsheet.playback.CenterActiveLineEffect
 import cc.tomko.outify.utils.RomanizationUtil
@@ -112,10 +111,8 @@ internal fun LyricsList(
                 ) {
                     Text(
                         text = line.text,
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 22.sp,
-                            lineHeight = 27.sp
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium
                         ),
                         color = textColor,
                         modifier = Modifier.fillMaxWidth()
@@ -128,9 +125,8 @@ internal fun LyricsList(
                     ) {
                         Text(
                             text = romanizedText ?: "",
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal,
-                                fontSize = 17.sp
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = if (isActive) FontWeight.Medium else FontWeight.Normal
                             ),
                             color = textColor
                         )

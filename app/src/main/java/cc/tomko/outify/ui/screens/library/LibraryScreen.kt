@@ -2,6 +2,7 @@ package cc.tomko.outify.ui.screens.library
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.ui.platform.LocalContext
 import cc.tomko.outify.core.SpClient
@@ -9,8 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -27,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,11 +34,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -47,14 +46,20 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,7 +75,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -567,11 +571,9 @@ fun SharedTransitionScope.LibraryScreen(
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
                 ) {
-                    FloatingActionButton(
+                    SmallFloatingActionButton(
                         onClick = { scope.launch { lazyListState.animateScrollToItem(0) } },
-                        shape = CircleShape,
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             Icons.Default.KeyboardArrowUp,
@@ -582,8 +584,25 @@ fun SharedTransitionScope.LibraryScreen(
 
                 if (selectedTab == LibraryTab.Playlists) {
                     val blendContext = LocalContext.current
-                    AnimatedVisibility(visible = fabExpanded) {
-                        FloatingActionButton(
+                    BackHandler(enabled = fabExpanded) { fabExpanded = false }
+                    FloatingActionButtonMenu(
+                        expanded = fabExpanded,
+                        // The menu brings its own 16dp margin, the column already has one.
+                        modifier = Modifier.offset(x = 16.dp, y = 16.dp),
+                        button = {
+                            ToggleFloatingActionButton(
+                                checked = fabExpanded,
+                                onCheckedChange = { fabExpanded = it },
+                            ) {
+                                Icon(
+                                    if (checkedProgress > 0.5f) Icons.Default.Close else Icons.Default.Add,
+                                    contentDescription = if (fabExpanded) "Close menu" else "Add item",
+                                    modifier = Modifier.animateIcon({ checkedProgress }),
+                                )
+                            }
+                        },
+                    ) {
+                        FloatingActionButtonMenuItem(
                             onClick = {
                                 fabExpanded = false
                                 scope.launch {
@@ -608,73 +627,24 @@ fun SharedTransitionScope.LibraryScreen(
                                     }
                                 }
                             },
-                            shape = CircleShape,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Group,
-                                contentDescription = stringResource(R.string.blend_create)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(visible = fabExpanded) {
-                        FloatingActionButton(
+                            icon = { Icon(Icons.Default.Group, contentDescription = null) },
+                            text = { Text(stringResource(R.string.blend_create)) },
+                        )
+                        FloatingActionButtonMenuItem(
                             onClick = {
                                 fabExpanded = false
                                 GlobalPopupController.show(PopupSpec.CreatePlaylist())
                             },
-                            shape = CircleShape,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.PlaylistAdd,
-                                contentDescription = stringResource(R.string.playlist_add)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(visible = fabExpanded) {
-                        FloatingActionButton(
+                            icon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                            text = { Text(stringResource(R.string.playlist_add)) },
+                        )
+                        FloatingActionButtonMenuItem(
                             onClick = {
                                 fabExpanded = false
                                 showCreateFolder = true
                             },
-                            shape = CircleShape,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.CreateNewFolder,
-                                contentDescription = stringResource(R.string.library_add_folder)
-                            )
-                        }
-                    }
-
-                    val cornerRadius by animateFloatAsState(
-                        targetValue = if (fabExpanded) 20f else 28f,
-                        animationSpec = tween(durationMillis = 250),
-                        label = "fab_corner"
-                    )
-
-                    FloatingActionButton(
-                        onClick = { fabExpanded = !fabExpanded },
-                        shape = RoundedCornerShape(cornerRadius.dp),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(56.dp)
-                    ) {
-                        val rotation by animateFloatAsState(
-                            targetValue = if (fabExpanded) 45f else 0f,
-                            animationSpec = tween(durationMillis = 250),
-                            label = "fab_rotation"
-                        )
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = if (fabExpanded) "Close menu" else "Add item",
-                            modifier = Modifier.rotate(rotation)
+                            icon = { Icon(Icons.Default.CreateNewFolder, contentDescription = null) },
+                            text = { Text(stringResource(R.string.library_add_folder)) },
                         )
                     }
                 }
@@ -724,7 +694,7 @@ fun SharedTransitionScope.LibraryScreen(
                 Text(stringResource(R.string.folder_delete_confirm, folder?.name ?: ""))
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                     viewModel.deleteFolder(folderId)
                     deleteFolderId = null
                 }) {
@@ -735,7 +705,7 @@ fun SharedTransitionScope.LibraryScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteFolderId = null }) {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { deleteFolderId = null }) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }
@@ -743,10 +713,6 @@ fun SharedTransitionScope.LibraryScreen(
     }
 }
 
-/**
- * Expressive Material 3 Filter Pills Layout
- * Replaces old-style heavy structural tabs with casual, dynamic contextual selection tags.
- */
 @Composable
 private fun LibraryExpressiveFilters(
     selectedTab: LibraryTab,
@@ -762,36 +728,11 @@ private fun LibraryExpressiveFilters(
             listOf(LibraryTab.Playlists, LibraryTab.Albums, LibraryTab.Shows, LibraryTab.Episodes)
 
         allowedFilters.forEach { tab ->
-            val isSelected = tab == selectedTab
-
-            val containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-            }
-
-            val contentColor = if (isSelected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(containerColor)
-                    .clickable { onTabSelected(tab) }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = tab.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    color = contentColor
-                )
-            }
+            FilterChip(
+                selected = tab == selectedTab,
+                onClick = { onTabSelected(tab) },
+                label = { Text(tab.name) },
+            )
         }
     }
 }
@@ -814,7 +755,7 @@ private fun FolderHeaderContent(
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(12.dp)) // Expressive modern radius
+                .clip(MaterialTheme.shapes.medium)
                 .background(folderColor),
             contentAlignment = Alignment.Center
         ) {

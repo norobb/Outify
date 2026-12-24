@@ -21,7 +21,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Cast
@@ -36,6 +37,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
@@ -62,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
@@ -114,7 +115,7 @@ fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(32.dp))
+            .clip(CircleShape)
             .pointerInput(Unit) {
                 var totalDragX = 0f
                 var totalDragY = 0f
@@ -188,9 +189,11 @@ fun MiniPlayer(
                 modifier = Modifier
                     .height(TAB_HEIGHT)
                     .clickable { onExpand?.invoke() },
-                shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
-                tonalElevation = 0.dp,
-                shadowElevation = 8.dp,
+                shape = MaterialTheme.shapes.large.copy(
+                    bottomStart = CornerSize(0.dp),
+                    bottomEnd = CornerSize(0.dp)
+                ),
+                shadowElevation = 6.dp,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
@@ -212,8 +215,7 @@ fun MiniPlayer(
                 .fillMaxWidth()
                 .height(64.dp)
                 .clickable { onClick?.invoke() },
-            tonalElevation = 0.dp,
-            shadowElevation = 16.dp,
+            shadowElevation = 6.dp,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Row(
@@ -230,8 +232,8 @@ fun MiniPlayer(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = MaterialTheme.shapes.large,
                         modifier = Modifier
                             .size(imageSize)
                     ) {
@@ -310,31 +312,19 @@ fun MiniPlayer(
                         )
                     }
 
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        shape = MaterialShapes.Cookie4Sided.toShape(),
-                    ) {
-                        IconButton(onClick = {
+                    FilledIconButton(
+                        onClick = {
                             viewModel.setAudio(currentAudio)
                             spirc.playerPlayPause()
                             Haptics.textHandleMove(context, view)
-                        }) {
-                            if (isPlaying) {
-                                Icon(
-                                    imageVector = Icons.Default.Pause,
-                                    contentDescription = stringResource(R.string.common_pause),
-                                    modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = stringResource(R.string.common_play),
-                                    modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
+                        },
+                        shape = MaterialShapes.Cookie4Sided.toShape(),
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = stringResource(if (isPlaying) R.string.common_pause else R.string.common_play),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
@@ -366,10 +356,7 @@ internal fun MiniPlayerDeviceButton(
                         containerColor = MaterialTheme.colorScheme.tertiary,
                         contentColor = MaterialTheme.colorScheme.onTertiary,
                     ) {
-                        Text(
-                            text = "$memberCount",
-                            fontSize = 12.sp
-                        )
+                        Text("$memberCount")
                     }
                 }
             },

@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
@@ -16,6 +15,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -158,13 +158,13 @@ fun DownloadCollectionButton(
             title = { Text(stringResource(R.string.offline_remove_title)) },
             text = { Text(stringResource(R.string.offline_remove_text, name)) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
                     confirmRemove = false
                     scope.launch { manager.removeCollection(uri) }
                 }) { Text(stringResource(R.string.offline_remove)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = { confirmRemove = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -218,8 +218,8 @@ fun DownloadedCollectionsSection(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(56.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 ) {
                     if (collection.coverUrl != null) {
                         SmartImage(collection.coverUrl, Modifier.size(56.dp))

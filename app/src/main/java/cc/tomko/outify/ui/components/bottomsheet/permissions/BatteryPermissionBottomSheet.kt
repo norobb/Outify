@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material3.Button
@@ -110,11 +110,11 @@ private fun BatteryOptimizationSheetContent(
         Spacer(Modifier.height(32.dp))
 
         Button(
+            shapes = ButtonDefaults.shapes(),
             onClick = onAllow,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp),
-            shape = RoundedCornerShape(29.dp),
+                .heightIn(min = ButtonDefaults.MediumContainerHeight),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -130,6 +130,7 @@ private fun BatteryOptimizationSheetContent(
         Spacer(Modifier.height(2.dp))
 
         TextButton(
+            shapes = ButtonDefaults.shapes(),
             onClick = onDismiss,
             modifier = Modifier.fillMaxWidth(),
         ) {

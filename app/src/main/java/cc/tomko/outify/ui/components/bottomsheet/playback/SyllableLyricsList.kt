@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cc.tomko.outify.ui.components.lyrics.LyricsSyncButton
 import cc.tomko.outify.ui.components.lyrics.rememberLyricsFocus
 import cc.tomko.outify.lyrics.Lyrics as ProviderLyrics
@@ -206,16 +205,8 @@ private fun SyllableLyricLine(
     val align = if (alignEnd) TextAlign.End else TextAlign.Start
 
     // Keep the style constant so the progressive fill never reflows the line.
-    val mainStyle = MaterialTheme.typography.headlineSmall.copy(
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 27.sp
-    )
-    val bgStyle = mainStyle.copy(
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 20.sp
-    )
+    val mainStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+    val bgStyle = MaterialTheme.typography.titleMedium
 
     Column(
         modifier = Modifier
@@ -269,10 +260,7 @@ private fun SyllableLyricLine(
             if (romanized != text) {
                 Text(
                     text = romanized,
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 17.sp
-                    ),
+                    style = MaterialTheme.typography.bodyLarge,
                     color = plainColor,
                     textAlign = align,
                     modifier = Modifier.fillMaxWidth()

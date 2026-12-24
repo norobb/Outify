@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +64,7 @@ fun SwipeableRowWithGestures(
     endGestures: List<SwipeGesture> = emptyList(),
     minIconSize: Dp = 14.dp,
     iconMaxSizeFraction: Float = 0.5f, // max icon size relative to content height
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     content: @Composable () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -166,7 +169,7 @@ fun SwipeableRowWithGestures(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MaterialTheme.shapes.large)
             .onSizeChanged { containerWidthPx = it.width }
     ) {
         val chosenPair =
@@ -181,15 +184,15 @@ fun SwipeableRowWithGestures(
                     .height(contentHeightDp),
                 contentAlignment = if (isRightSwipe) Alignment.CenterStart else Alignment.CenterEnd
             ) {
+                val background = activeGesture.backgroundColor
+                    ?: if (isRightSwipe) MaterialTheme.colorScheme.secondaryContainer
+                    else MaterialTheme.colorScheme.tertiaryContainer
+
                 // background behind the icon area
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(
-                            activeGesture.backgroundColor
-                                ?: if (isRightSwipe) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.tertiaryContainer
-                        )
+                        .background(background)
                 )
 
                 // Icon container
@@ -217,7 +220,9 @@ fun SwipeableRowWithGestures(
                             .align(Alignment.CenterStart),
                         contentAlignment = Alignment.Center
                     ) {
-                        activeGesture.icon(this)
+                        CompositionLocalProvider(LocalContentColor provides contentColorFor(background)) {
+                            activeGesture.icon(this)
+                        }
                     }
                 }
             }
@@ -332,7 +337,7 @@ fun SwipeableRowWithGestures(
         ) {
             Surface(
                 tonalElevation = 0.dp,
-                color = MaterialTheme.colorScheme.surface
+                color = containerColor
             ) {
                 content()
             }

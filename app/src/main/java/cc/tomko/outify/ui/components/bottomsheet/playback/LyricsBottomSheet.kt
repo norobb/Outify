@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -60,14 +59,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.R
 import cc.tomko.outify.core.model.LyricLine
@@ -118,7 +115,7 @@ fun LyricsBottomSheet(
     val showPlaybackControls = hasSyncedContent && isCurrentTrack
 
     val backgroundColor = MaterialTheme.colorScheme.background
-    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+    val surfaceVariant = MaterialTheme.colorScheme.surfaceContainerHighest
     val activeTabColor = MaterialTheme.colorScheme.primaryContainer
     val inactiveTabColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val onActiveTabColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -150,8 +147,6 @@ fun LyricsBottomSheet(
         sheetState = sheetState,
         containerColor = backgroundColor,
         contentColor = MaterialTheme.colorScheme.onBackground,
-        scrimColor = Color.Black.copy(alpha = 0.5f),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = null,
         modifier = modifier
     ) {
@@ -218,10 +213,7 @@ fun LyricsBottomSheet(
                     ) {
                         Text(
                             text = displayedTrack?.name ?: "Unknown Track",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 22.sp
-                            ),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -408,9 +400,8 @@ fun LyricsBottomSheet(
                         Surface(
                             onClick = { onSkipPrevious() },
                             modifier = Modifier.size(width = 76.dp, height = 52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            color = playPauseButtonColor,
-                            tonalElevation = 6.dp
+                            shape = MaterialTheme.shapes.large,
+                            color = playPauseButtonColor
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center
@@ -427,7 +418,7 @@ fun LyricsBottomSheet(
                         Box(
                             modifier = Modifier
                                 .size(width = 96.dp, height = 72.dp)
-                                .clip(RoundedCornerShape(24.dp))
+                                .clip(MaterialTheme.shapes.extraLarge)
                                 .background(playPauseButtonColor)
                                 .clickable { onPlayPause() },
                             contentAlignment = Alignment.Center
@@ -443,9 +434,8 @@ fun LyricsBottomSheet(
                         Surface(
                             onClick = { onSkipNext() },
                             modifier = Modifier.size(width = 76.dp, height = 52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            color = playPauseButtonColor,
-                            tonalElevation = 6.dp
+                            shape = MaterialTheme.shapes.large,
+                            color = playPauseButtonColor
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center

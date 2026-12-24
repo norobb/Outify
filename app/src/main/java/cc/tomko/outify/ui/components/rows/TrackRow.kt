@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explicit
 import androidx.compose.material3.Checkbox
@@ -31,10 +30,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import cc.tomko.outify.R
 import cc.tomko.outify.core.model.Artist
@@ -44,6 +43,13 @@ import cc.tomko.outify.ui.components.SmartImage
 import cc.tomko.outify.utils.SharedElementKey
 
 enum class TrackRowDensity { Compact, Default, Spacious }
+
+val TrackRowDensity.titleStyle: TextStyle
+    @Composable get() = when (this) {
+        TrackRowDensity.Compact -> MaterialTheme.typography.bodyMedium
+        TrackRowDensity.Default -> MaterialTheme.typography.bodyLarge
+        TrackRowDensity.Spacious -> MaterialTheme.typography.titleMedium
+    }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -80,7 +86,8 @@ fun TrackRow(
 
     sharedTransitionScope: SharedTransitionScope? = null,
     sharedTransitionKey: String? = "${SharedElementKey.ALBUM_ARTWORK}_${artworkUrl}",
-    color: Color = MaterialTheme.colorScheme.surfaceVariant,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     val imageDp: Dp = when (density) {
         TrackRowDensity.Compact -> 40.dp
@@ -112,6 +119,8 @@ fun TrackRow(
         modifier = combinedModifier.semantics {
             contentDescription?.let { this.contentDescription = it }
         }.then(if (isUnavailable) Modifier.alpha(0.38f) else Modifier),
+        color = containerColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
             modifier = modifier
@@ -127,7 +136,7 @@ fun TrackRow(
         ) {
             Surface(
                 color = color,
-                shape = RoundedCornerShape(6.dp),
+                shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .padding(start = 16.dp, top = 2.dp, bottom = 2.dp)
                     .size(imageDp)
@@ -160,13 +169,7 @@ fun TrackRow(
                     text = title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = when (density) {
-                            TrackRowDensity.Compact -> 14.sp
-                            TrackRowDensity.Default -> 16.sp
-                            TrackRowDensity.Spacious -> 18.sp
-                        }
-                    ),
+                    style = density.titleStyle,
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,24 +42,25 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayDisabled
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -70,6 +72,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.motionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,7 +98,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.R
@@ -111,12 +114,10 @@ import cc.tomko.outify.ui.Haptics
 import cc.tomko.outify.ui.PopupSpec
 import cc.tomko.outify.ui.components.DraggableMarquee
 import cc.tomko.outify.ui.components.SmartImage
-import cc.tomko.outify.ui.components.ToggleSegmentButton
 import cc.tomko.outify.ui.components.WavyMusicSlider
 import cc.tomko.outify.ui.model.player.PlayerAction
 import cc.tomko.outify.ui.viewmodel.player.PlayerViewModel
 import kotlinx.coroutines.launch
-import racra.compose.smooth_corner_rect_library.AbsoluteSmoothCornerShape
 
 @Composable
 fun PlayerContent(
@@ -275,15 +276,9 @@ fun PlayerContent(
                 )
             },
             artistStyle = if (landscape) {
-                MaterialTheme.typography.bodySmall.copy(
-                    letterSpacing = 0.sp,
-                    color = artistTextColor
-                )
+                MaterialTheme.typography.bodySmall.copy(color = artistTextColor)
             } else {
-                MaterialTheme.typography.titleMedium.copy(
-                    letterSpacing = 0.sp,
-                    color = artistTextColor
-                )
+                MaterialTheme.typography.titleMedium.copy(color = artistTextColor)
             },
         )
     }
@@ -359,7 +354,7 @@ private fun AlbumCoverContent(
     fullscreen: Boolean,
     onFullscreen: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest
 ) {
     val artworkUrl = audio?.getCover(CoverSize.LARGE)?.uri?.let { ALBUM_COVER_URL + it }
 
@@ -374,7 +369,7 @@ private fun AlbumCoverContent(
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(MaterialTheme.shapes.largeIncreased)
             .background(containerColor)
             .then(
                 if (videoPlayer == null) Modifier.clickable { showExtraSettings = !showExtraSettings }
@@ -407,7 +402,7 @@ private fun AlbumCoverContent(
         SmartImage(
             url = artworkUrl,
             monochrome = LocalUiSettings.current.monochromePlayer,
-            shape = RoundedCornerShape(18.dp),
+            shape = MaterialTheme.shapes.largeIncreased,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -509,109 +504,55 @@ private fun PlayerControlsContent(
     onRepeatToggle: () -> Unit,
     onFavoriteToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    activeColorMain: Color = MaterialTheme.colorScheme.primary,
-    onActiveColorMain: Color = MaterialTheme.colorScheme.onPrimary,
-    inactiveColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    inactiveContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant
 ) {
-    val rowCorners = 60.dp
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.fillMaxWidth()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp)
+            .height(height.coerceIn(ToggleButtonDefaults.MinHeight + 16.dp, 64.dp))
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
-        Spacer(Modifier.height(14.dp))
-
-        Box(
-            modifier = Modifier.height(height)
+        ToggleButton(
+            checked = isShuffleEnabled,
+            onCheckedChange = { onShuffleToggle() },
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp)
-                    .clip(
-                        AbsoluteSmoothCornerShape(
-                            cornerRadiusBL = rowCorners,
-                            smoothnessAsPercentTR = 60,
-                            cornerRadiusBR = rowCorners,
-                            smoothnessAsPercentBL = 60,
-                            cornerRadiusTL = rowCorners,
-                            smoothnessAsPercentBR = 60,
-                            cornerRadiusTR = rowCorners,
-                            smoothnessAsPercentTL = 60
-                        )
-                    )
-                    .background(containerColor)
-                    .padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val commonModifier = Modifier.weight(1f)
+            Icon(
+                Icons.Rounded.Shuffle,
+                contentDescription = stringResource(R.string.common_shuffle)
+            )
+        }
 
-                ToggleSegmentButton(
-                    modifier = commonModifier
-                        .clip(
-                            AbsoluteSmoothCornerShape(
-                                cornerRadiusBL = rowCorners,
-                                cornerRadiusBR = 0.dp,
-                                cornerRadiusTL = rowCorners,
-                                cornerRadiusTR = 0.dp,
-                            )
-                        ),
-                    active = isShuffleEnabled,
-                    activeColor = activeColorMain,
-                    activeCornerRadius = rowCorners,
-                    activeContentColor = onActiveColorMain,
-                    inactiveColor = inactiveColor,
-                    inactiveContentColor = inactiveContentColor,
-                    onClick = onShuffleToggle,
-                    iconId = R.drawable.shuffle,
-                    contentDesc = stringResource(R.string.common_shuffle)
-                )
+        ToggleButton(
+            checked = repeatMode != RepeatMode.NONE,
+            onCheckedChange = { onRepeatToggle() },
+            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            Icon(
+                if (!repeatMode.repeatTrack) Icons.Rounded.Repeat else Icons.Rounded.RepeatOne,
+                contentDescription = stringResource(R.string.common_repeat)
+            )
+        }
 
-                ToggleSegmentButton(
-                    modifier = commonModifier
-                        .clip(
-                            AbsoluteSmoothCornerShape(
-                                cornerRadiusBL = 0.dp,
-                                cornerRadiusBR = 0.dp,
-                                cornerRadiusTL = 0.dp,
-                                cornerRadiusTR = 0.dp,
-                            )
-                        ),
-                    active = repeatMode != RepeatMode.NONE,
-                    activeColor = activeColorMain,
-                    activeCornerRadius = rowCorners,
-                    activeContentColor = onActiveColorMain,
-                    inactiveColor = inactiveColor,
-                    inactiveContentColor = inactiveContentColor,
-                    onClick = onRepeatToggle,
-                    imageVector = if (!repeatMode.repeatTrack) Icons.Default.Repeat else Icons.Default.RepeatOne,
-                    contentDesc = stringResource(R.string.common_repeat)
-                )
-
-                ToggleSegmentButton(
-                    modifier = commonModifier
-                        .clip(
-                            AbsoluteSmoothCornerShape(
-                                cornerRadiusBR = rowCorners,
-                                cornerRadiusBL = 0.dp,
-                                cornerRadiusTR = rowCorners,
-                                cornerRadiusTL = 0.dp,
-                            )
-                        ),
-                    active = isFavorite,
-                    activeColor = activeColorMain,
-                    activeCornerRadius = rowCorners,
-                    activeContentColor = onActiveColorMain,
-                    inactiveColor = inactiveColor,
-                    inactiveContentColor = inactiveContentColor,
-                    onClick = onFavoriteToggle,
-                    imageVector = Icons.Default.Favorite,
-                    contentDesc = stringResource(R.string.cd_favorite)
-                )
-            }
+        ToggleButton(
+            checked = isFavorite,
+            onCheckedChange = { onFavoriteToggle() },
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            Icon(
+                Icons.Rounded.Favorite,
+                contentDescription = stringResource(R.string.cd_favorite)
+            )
         }
     }
 }
@@ -628,7 +569,7 @@ private fun MoreActionsSection(
     sleepEndsAtMs: Long?,
     onSleepTimer: (Int?) -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     // 0 closed, 1 main menu, 2 sleep timer lengths
@@ -683,7 +624,7 @@ private fun MoreActionsSection(
                         tint = contentColor
                     )
                 }
-                DropdownMenu(expanded = menu != 0, onDismissRequest = { menu = 0 }, shape = RoundedCornerShape(20.dp)) {
+                DropdownMenu(expanded = menu != 0, onDismissRequest = { menu = 0 }) {
                     if (menu == 1) {
                         if (onInfoClick != null) {
                             DropdownMenuItem(
@@ -807,7 +748,8 @@ private fun PlaybackControls(
         ) {
             Icon(
                 Icons.Default.SkipPrevious,
-                contentDescription = stringResource(R.string.common_previous)
+                contentDescription = stringResource(R.string.common_previous),
+                modifier = Modifier.size(36.dp)
             )
         }
 
@@ -837,7 +779,7 @@ private fun PlaybackControls(
                 Icon(
                     Icons.Default.FastRewind,
                     contentDescription = stringResource(R.string.player_fr),
-                    modifier = Modifier.size(42.dp)
+                    modifier = Modifier.size(36.dp)
                 )
             }
         }
@@ -854,14 +796,13 @@ private fun PlaybackControls(
             },
             shape = MaterialShapes.Cookie9Sided.toShape(),
             modifier = Modifier
-                .size(height * playPauseScale)
+                .fillMaxHeight()
+                .aspectRatio(1f)
                 .align(Alignment.CenterVertically),
             enabled = iconState != PlaybackIconState.NotPlaying,
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                disabledContainerColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
             )
         ) {
             AnimatedContent(
@@ -950,7 +891,7 @@ private fun PlaybackControls(
                 Icon(
                     Icons.Default.FastForward,
                     contentDescription = stringResource(R.string.player_ff),
-                    modifier = Modifier.size(42.dp)
+                    modifier = Modifier.size(36.dp)
                 )
             }
         }
@@ -979,7 +920,8 @@ private fun PlaybackControls(
         ) {
             Icon(
                 Icons.Default.SkipNext,
-                contentDescription = stringResource(R.string.common_next)
+                contentDescription = stringResource(R.string.common_next),
+                modifier = Modifier.size(36.dp)
             )
         }
     }
@@ -999,10 +941,7 @@ private fun AudioMetadataSection(
         fontWeight = FontWeight.Bold,
         color = textColor,
     ),
-    artistStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(
-        letterSpacing = 0.sp,
-        color = artistTextColor
-    )
+    artistStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(color = artistTextColor)
 ) {
     Column(
         horizontalAlignment = Alignment.Start,
@@ -1080,8 +1019,7 @@ private fun FullPlayerLandscapeContent(
 ) {
     Surface(
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 6.dp
+        color = MaterialTheme.colorScheme.background
     ) {
         BoxWithConstraints(
             contentAlignment = Alignment.Center,
@@ -1090,7 +1028,7 @@ private fun FullPlayerLandscapeContent(
                 .padding(paddingValues)
                 .padding(end = 12.dp)
         ) {
-            val playbackControlsHeight = maxHeight * 0.12f
+            val playbackControlsHeight = (maxHeight * 0.12f).coerceAtLeast(48.dp)
             val segmentedControlsHeight = maxHeight * 0.05f
             val artSize = minOf(maxWidth * 0.85f, maxHeight * 0.28f)
 
