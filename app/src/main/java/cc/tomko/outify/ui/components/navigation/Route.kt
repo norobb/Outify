@@ -96,4 +96,8 @@ sealed interface Route : NavKey {
     /** Outify's yearly / monthly listening recap ("Wrapped"). */
     @Serializable
     data object RecapScreen : Route, NavKey
+
+    /** What followed users listened to. */
+    @Serializable
+    data object FriendActivityScreen : Route, NavKey
 }

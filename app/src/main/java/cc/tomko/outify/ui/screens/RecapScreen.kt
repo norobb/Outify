@@ -23,10 +23,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cc.tomko.outify.R
 import cc.tomko.outify.data.database.history.PlayCount
+import cc.tomko.outify.data.repository.Daypart
+import cc.tomko.outify.data.repository.ListeningHabits
 import cc.tomko.outify.ui.components.SettingsScaffold
 import cc.tomko.outify.ui.components.SmartImage
 import cc.tomko.outify.ui.viewmodel.RecapPeriod
 import cc.tomko.outify.ui.viewmodel.RecapViewModel
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 fun RecapScreen(
@@ -68,6 +72,10 @@ fun RecapScreen(
                     selected = state.period == RecapPeriod.MONTH,
                     onClick = { viewModel.select(RecapPeriod.MONTH) },
                     label = { Text(stringResource(R.string.recap_last_30_days)) })
+                FilterChip(
+                    selected = state.period == RecapPeriod.ALL,
+                    onClick = { viewModel.select(RecapPeriod.ALL) },
+                    label = { Text(stringResource(R.string.recap_all_time)) })
             }
         }
         if (state.loading) {
@@ -110,6 +118,10 @@ fun RecapScreen(
                 item(key = "show-${s.key}") { Entry(i, s, MaterialTheme.shapes.small) { viewModel.play(s.key) } }
             }
         }
+        state.habits?.let { habits ->
+            item { Heading(stringResource(R.string.recap_habits)) }
+            item { Habits(habits) }
+        }
         item {
             Text(
                 stringResource(R.string.recap_source),
@@ -117,6 +129,30 @@ fun RecapScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun Habits(habits: ListeningHabits) {
+    val daypart = when (habits.daypart) {
+        Daypart.NIGHT -> R.string.recap_night
+        Daypart.MORNING -> R.string.recap_morning
+        Daypart.AFTERNOON -> R.string.recap_afternoon
+        Daypart.EVENING -> R.string.recap_evening
+    }
+    Column {
+        listOf(
+            R.string.recap_different_songs to habits.songs.toString(),
+            R.string.recap_different_artists to habits.artists.toString(),
+            R.string.recap_active_days to habits.activeDays.toString(),
+            R.string.recap_longest_streak to habits.longestStreak.toString(),
+            R.string.recap_favorite_time to stringResource(daypart),
+            R.string.recap_favorite_day to habits.weekday.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
+        ).forEach { (label, value) ->
+            ListItem(
+                headlineContent = { Text(stringResource(label)) },
+                trailingContent = { Text(value, style = MaterialTheme.typography.titleMedium) })
         }
     }
 }

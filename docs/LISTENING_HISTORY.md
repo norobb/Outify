@@ -61,7 +61,10 @@ Streaming keeps Spotify's own shuffle.
 
 ## Recap
 Home → *Your recap* (`ui/screens/RecapScreen.kt`): minutes, plays, top five
-artists and songs and top three podcasts, for this year or the last 30 days.
+artists and songs and top three podcasts, for this year, the last 30 days or all
+time. *Listening habits* adds different songs and artists, days with music, the
+longest run of days, and the most common time of day and weekday (songs only,
+in the device's time zone; `data/repository/ListeningHabits.kt`).
 It only covers what was played with Outify on this device. Minutes count the
 full length of every recorded play, so they can be a little high for skipped
 songs.

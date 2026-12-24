@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -162,7 +163,8 @@ fun SharedTransitionScope.HomeScreen(
                             avatar,
                             { backStack.add(Route.SettingsScreen) },
                             { backStack.add(Route.SettingsScreen) },
-                            { backStack.add(Route.RecapScreen) })
+                            { backStack.add(Route.RecapScreen) },
+                            { backStack.add(Route.FriendActivityScreen) })
                     }
                 }
                 item(key = "jam") {
@@ -431,6 +433,7 @@ private fun HomeHeader(
     onAccount: () -> Unit,
     onSettings: () -> Unit,
     onRecap: () -> Unit,
+    onFriends: () -> Unit,
 ) {
     val screenshot = LocalUiSettings.current.screenshotMode
     val name = if (screenshot) stringResource(R.string.screenshot_mode_username) else username
@@ -463,6 +466,9 @@ private fun HomeHeader(
                 contentDescription = stringResource(R.string.common_account)
             )
             else Icon(Icons.Default.NoAccounts, stringResource(R.string.common_account))
+        }
+        IconButton(onClick = onFriends) {
+            Icon(Icons.Default.Group, stringResource(R.string.friends_title))
         }
         IconButton(onClick = onRecap) {
             Icon(Icons.Default.Insights, stringResource(R.string.recap_title))

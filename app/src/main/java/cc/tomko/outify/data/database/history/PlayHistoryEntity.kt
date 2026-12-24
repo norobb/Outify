@@ -19,3 +19,5 @@ data class PlayHistoryEntity(
 )
 
 data class PlayCount(val key: String, val name: String, val imageUrl: String?, val plays: Int, val totalMs: Long)
+
+data class PlayRow(val playedAt: Long, val uri: String, val artistId: String)

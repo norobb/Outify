@@ -68,6 +68,7 @@ class TasteProfile @Inject constructor(
     suspend fun topArtists(sinceMs: Long, limit: Int) = dao.topArtists(sinceMs, limit)
     suspend fun topTracks(sinceMs: Long, limit: Int) = dao.topItems(sinceMs, limit)
     suspend fun topShows(sinceMs: Long, limit: Int) = dao.topItems(sinceMs, limit, "spotify:episode:%")
+    suspend fun trackRows(sinceMs: Long) = dao.trackRows(sinceMs)
     suspend fun totalMs(sinceMs: Long) = dao.totalMs(sinceMs)
     suspend fun playCount(sinceMs: Long) = dao.count(sinceMs)
     suspend fun playedTrackUris() = dao.playedTrackUris().toSet()

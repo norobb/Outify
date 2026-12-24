@@ -112,6 +112,9 @@ class SpClient @Inject constructor() {
     /** Share text of the user's Spotify Wrapped summary. Throws when there is none. */
     external fun getWrappedSummary(): String?
 
+    /** Buddylist JSON of what followed users listened to. Throws on failure. */
+    external fun getFriendActivity(): String?
+
     /** Video manifest JSON of a podcast episode; null when it has no video. Throws on failure. */
     external fun getEpisodeVideoManifest(episodeUri: String): String?
 

@@ -335,7 +335,7 @@ internal fun QueueNameDialog(
 }
 
 @Composable
-private fun relativeTime(timestamp: Long): String {
+internal fun relativeTime(timestamp: Long): String {
     val diff = System.currentTimeMillis() - timestamp
     return when {
         diff < 60_000L -> stringResource(R.string.time_just_now)
