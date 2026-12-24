@@ -62,6 +62,8 @@ class PlayerViewModel @Inject constructor(
             playbackStateHolder.estimatePosition().inWholeMilliseconds
         )
 
+    val canShuffle = playbackStateHolder.state.map { playbackStateHolder.canShuffle }
+    val canRepeat = playbackStateHolder.state.map { playbackStateHolder.canRepeat }
     val isShuffling = playbackStateHolder.state.map { it.shuffleEnabled }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
@@ -140,26 +142,18 @@ class PlayerViewModel @Inject constructor(
                 }
 
                 PlayerAction.RepeatToggle -> {
-                    if (!playbackStateHolder.phoneControlsPlayback) return@launch
-                    val current = if (playbackStateHolder.offlineActive) playbackStateHolder.state.value.repeatMode
-                    else settingsRepository.repeatMode.first()
+                    if (!playbackStateHolder.canRepeat) return@launch
+                    // The wrapper saves the phone's setting where it applies.
+                    val current = if (playbackStateHolder.offlineActive || playbackStateHolder.otherDevicePlays) {
+                        playbackStateHolder.state.value.repeatMode
+                    } else settingsRepository.repeatMode.first()
                     val next = current.next()
-                    viewModelScope.launch {
-                        if (!playbackStateHolder.offlineActive) {
-                            settingsRepository.setRepeat(next.repeat)
-                            settingsRepository.setRepeatTrack(next.repeatTrack)
-                        }
-                        spirc.repeat(next.repeat, next.repeatTrack)
-                    }
+                    spirc.repeat(next.repeat, next.repeatTrack)
                 }
 
                 PlayerAction.ShuffleToggle -> {
-                    if (!playbackStateHolder.phoneControlsPlayback) return@launch
-                    val newValue = !isShuffling.value
-                    viewModelScope.launch {
-                        if (!playbackStateHolder.offlineActive) settingsRepository.setShuffle(newValue)
-                        spirc.shuffle(newValue)
-                    }
+                    if (!playbackStateHolder.canShuffle) return@launch
+                    spirc.shuffle(!playbackStateHolder.state.value.shuffleEnabled)
                 }
             }
         }

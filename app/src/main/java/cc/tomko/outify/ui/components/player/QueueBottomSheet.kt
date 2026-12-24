@@ -45,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -104,6 +105,7 @@ fun SharedTransitionScope.QueueBottomSheet(
 
     val isPlaybackPlaying by viewModel.isPlaying.collectAsState(initial = false)
     val isShuffling by viewModel.isShuffling.collectAsState(initial = false)
+    val canShuffle by viewModel.canShuffle.collectAsState(initial = true)
     val currentTrack by viewModel.currentAudio.collectAsState(initial = null)
     val likedTracksId by viewModel.likedTrackIds.collectAsState()
 
@@ -279,14 +281,19 @@ fun SharedTransitionScope.QueueBottomSheet(
                         }
                     }
 
-                    IconToggleButton(checked = isShuffling, onCheckedChange = { viewModel.toggleShuffle() }) {
+                    IconToggleButton(
+                        checked = isShuffling,
+                        onCheckedChange = { viewModel.toggleShuffle() },
+                        enabled = canShuffle,
+                    ) {
                         Icon(
                             Icons.Rounded.Shuffle,
                             contentDescription = stringResource(R.string.cd_shuffle_queue),
-                            tint = if (isShuffling)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = when {
+                                !canShuffle -> LocalContentColor.current
+                                isShuffling -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
                     }
 

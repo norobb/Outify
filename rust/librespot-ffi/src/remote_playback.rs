@@ -122,6 +122,10 @@ fn allowed(roster: &ConnectDevices, action: &str) -> bool {
             "skip_prev" => &r.disallow_skipping_prev_reasons,
             "seek_to" => &r.disallow_seeking_reasons,
             "set_queue" => &r.disallow_set_queue_reasons,
+            "shuffle" => &r.disallow_toggling_shuffle_reasons,
+            "repeat_context" => &r.disallow_toggling_repeat_context_reasons,
+            "repeat_track" => &r.disallow_toggling_repeat_track_reasons,
+            "add_to_queue" => &r.disallow_add_to_queue_reasons,
             "volume" => {
                 if info.capabilities.disable_volume || info.capabilities.volume_steps <= 0 {
                     return false;
@@ -202,6 +206,10 @@ pub fn snapshot(
             "seek_to",
             "volume",
             "set_queue",
+            "shuffle",
+            "repeat_context",
+            "repeat_track",
+            "add_to_queue",
         ]
         .into_iter()
         .filter(|a| allowed(roster, a))
@@ -294,6 +302,12 @@ pub fn validate(roster: &ConnectDevices, command: &Command, local: &str) -> Resu
     if command.action == "set_queue" && (t.track_key.is_empty() || t.track_key != track_key(roster)) {
         return Err(Error::failed_precondition("Track changed before the queue edit"));
     }
+    if option_endpoint(&command.action).is_some() && !matches!(command.value, Some(0 | 1)) {
+        return Err(Error::invalid_argument("Invalid player option value"));
+    }
+    if command.action == "add_to_queue" {
+        queue_payload(command)?;
+    }
     if command.action == "volume" && !command.value.is_some_and(|v| (0..=65535).contains(&v)) {
         return Err(Error::invalid_argument("Invalid volume"));
     }
@@ -384,6 +398,16 @@ fn queue_payload(command: &Command) -> Result<serde_json::Value, Error> {
     }))
 }
 
+/// The receiver's endpoint for a player switch (value 0 or 1).
+fn option_endpoint(action: &str) -> Option<&'static str> {
+    match action {
+        "shuffle" => Some("set_shuffling_context"),
+        "repeat_context" => Some("set_repeating_context"),
+        "repeat_track" => Some("set_repeating_track"),
+        _ => None,
+    }
+}
+
 /// Replaces what plays next on the target, like dragging in Spotify's own queue view.
 /// Known tracks keep their uid, provider and metadata (their place in the context); what the
 /// app does not see (beyond the limit, page markers) stays behind them.
@@ -465,7 +489,14 @@ pub fn wire(command: &Command, local: &str) -> Result<(http::Method, String, Vec
         let mut payload = match command.action.as_str() {
             "play" => play_payload(command)?,
             "add_to_queue" => queue_payload(command)?,
-            _ => serde_json::json!({"endpoint": command.action}),
+            action => match option_endpoint(action) {
+                Some(endpoint) => serde_json::json!({
+                    "endpoint": endpoint,
+                    "value": command.value == Some(1),
+                    "logging_params": {},
+                }),
+                None => serde_json::json!({"endpoint": action}),
+            },
         };
         if command.action == "seek_to" {
             payload["value"] = serde_json::json!(command.value);
@@ -710,6 +741,64 @@ mod tests {
         assert!(wire(&command, "local").is_err(), "only a track or episode can be queued");
         command.queue_uri = None;
         assert!(wire(&command, "local").is_err());
+    }
+
+    #[test]
+    fn player_switches_wire_as_the_receiver_decodes_them_and_follow_their_restrictions() {
+        use librespot_core::dealer::protocol::Command as Received;
+        let (mut roster, mut command) = fixture();
+        for (action, endpoint) in [
+            ("shuffle", "set_shuffling_context"),
+            ("repeat_context", "set_repeating_context"),
+            ("repeat_track", "set_repeating_track"),
+        ] {
+            command.action = action.into();
+            for value in [0, 1] {
+                command.value = Some(value);
+                assert!(validate(&roster, &command, "local").is_ok());
+                let (_, _, body) = wire(&command, "local").unwrap();
+                let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                assert_eq!(body["command"]["endpoint"], endpoint);
+                let received: Received = serde_json::from_value(body["command"].clone()).unwrap();
+                match received {
+                    Received::SetShufflingContext(c)
+                    | Received::SetRepeatingContext(c)
+                    | Received::SetRepeatingTrack(c) => assert_eq!(c.value, value == 1),
+                    other => panic!("{other}"),
+                }
+            }
+            for value in [None, Some(-1), Some(2)] {
+                command.value = value;
+                assert!(validate(&roster, &command, "local").is_err());
+            }
+        }
+        command.action = "add_to_queue".into();
+        command.value = None;
+        command.queue_uri = None;
+        assert!(validate(&roster, &command, "local").is_err());
+        command.queue_uri = Some("spotify:track:4uLU6hMCjMI75M1A2tKUQC".into());
+        assert!(validate(&roster, &command, "local").is_ok());
+        let restrictions = roster
+            .player_state
+            .as_mut()
+            .unwrap()
+            .restrictions
+            .mut_or_insert_default();
+        restrictions
+            .disallow_toggling_shuffle_reasons
+            .push("ad".into());
+        restrictions
+            .disallow_toggling_repeat_context_reasons
+            .push("ad".into());
+        restrictions
+            .disallow_toggling_repeat_track_reasons
+            .push("ad".into());
+        restrictions.disallow_add_to_queue_reasons.push("ad".into());
+        for action in ["shuffle", "repeat_context", "repeat_track", "add_to_queue"] {
+            command.action = action.into();
+            command.value = Some(1);
+            assert!(validate(&roster, &command, "local").is_err(), "{action}");
+        }
     }
 
     #[test]

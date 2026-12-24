@@ -1,7 +1,9 @@
 package cc.tomko.outify.core.connect
 
 import cc.tomko.outify.data.repository.CollectionSession
+import cc.tomko.outify.playback.model.RepeatMode
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 @Serializable
 data class ConnectTarget(
@@ -62,6 +64,8 @@ data class ConnectCommand(
     val play: ConnectPlay? = null,
     /** Everything that plays next, in order, for "set_queue". */
     val queue: List<String>? = null,
+    /** The track or episode for "add_to_queue". */
+    val queueUri: String? = null,
 )
 
 sealed interface PlaybackRoute {
@@ -115,14 +119,56 @@ fun ConnectPlayback.atSoloistSpeed(speed: Float, last: SoloistPosition?, nowMs: 
 fun remoteCommand(
     snapshot: ConnectPlayback?,
     action: String,
-    value: Long? = null
+    value: Long? = null,
+    queueUri: String? = null,
 ): ConnectCommand? {
     if (snapshot?.isRemote != true || action !in snapshot.allowed) return null
     if (action == "play") return null // Requires a validated context, not a transport-only command.
     if (action == "volume" && (value == null || value !in 0L..65535L)) return null
     if (action == "seek_to" && (value == null || value !in 0L..snapshot.durationMs)) return null
-    return ConnectCommand(snapshot.target, action, value)
+    if (action in PLAYER_SWITCHES && (value == null || value !in 0L..1L)) return null
+    if (action == "add_to_queue" && queueUri.isNullOrBlank()) return null
+    return ConnectCommand(snapshot.target, action, value, queueUri = queueUri)
 }
+
+private val PLAYER_SWITCHES = setOf("shuffle", "repeat_context", "repeat_track")
+
+/** Another device (not this phone's Soloist) plays, so a queue add belongs to it. */
+fun queuesOnRemoteDevice(snapshot: ConnectPlayback?, isSoloist: (String) -> Boolean): Boolean =
+    snapshot?.isRemote == true && !isSoloist(snapshot.target.deviceId)
+
+/**
+ * The switches that take a device from [current] to [target], the one being turned off first.
+ * Repeat-one may or may not have the context switch on, so leaving it always sets that one.
+ */
+fun repeatCommands(current: RepeatMode, target: RepeatMode): List<Pair<String, Long>> {
+    if (current == target) return emptyList()
+    return buildList {
+        if (current.repeatTrack != target.repeatTrack) add("repeat_track" to target.repeatTrack.toFlag())
+        if (current.repeat != target.repeat || current == RepeatMode.ONE) {
+            add("repeat_context" to target.repeat.toFlag())
+        }
+    }.sortedBy { it.second }
+}
+
+private fun Boolean.toFlag() = if (this) 1L else 0L
+
+/** Volume keys move a remote device by one of this many steps. */
+const val REMOTE_VOLUME_STEPS = 20
+private const val MAX_VOLUME = 65535
+
+fun volumeLevel(volume: Int): Int = (volume.toDouble() * REMOTE_VOLUME_STEPS / MAX_VOLUME).roundToInt()
+
+fun levelVolume(level: Int): Int =
+    (level.coerceIn(0, REMOTE_VOLUME_STEPS).toDouble() * MAX_VOLUME / REMOTE_VOLUME_STEPS).roundToInt()
+
+fun stepVolume(current: Int, up: Boolean): Int =
+    (current + if (up) MAX_VOLUME / REMOTE_VOLUME_STEPS else -MAX_VOLUME / REMOTE_VOLUME_STEPS)
+        .coerceIn(0, MAX_VOLUME)
+
+/** The volume the keys change on another device; null: they stay with the phone. */
+fun remoteKeyVolume(snapshot: ConnectPlayback, isSoloist: (String) -> Boolean): Int? =
+    snapshot.volume?.takeIf { queuesOnRemoteDevice(snapshot, isSoloist) && "volume" in snapshot.allowed }
 
 /** Track/context selection follows known ownership; it is never an implicit transfer. */
 fun playbackLoadRoute(snapshot: ConnectPlayback?, play: ConnectPlay): PlaybackRoute {

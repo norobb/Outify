@@ -23,7 +23,7 @@ time.
 |---|---|---|
 | Listening habits and all-time recap | Local play history only | `data/repository/ListeningHabits.kt` |
 | Friend activity | `GET /presence-view/v1/buddylist` with the playback session. **Unofficial, not yet tried on a device.** Spotify may refuse this token. | [spotifast#799](https://github.com/crmne/spotifast/issues/799), [spotify-buddylist](https://github.com/valeriangalliat/spotify-buddylist) |
-| Equalizer | The device's own audio effect panel | [AudioEffect](https://developer.android.com/reference/android/media/audiofx/AudioEffect) |
+| Equalizer | Outify's own presets and bands, or the device's audio effect panel | [AudioEffect](https://developer.android.com/reference/android/media/audiofx/AudioEffect) |
 
 ## Missing
 

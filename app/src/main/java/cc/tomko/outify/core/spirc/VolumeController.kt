@@ -51,6 +51,9 @@ class VolumeController @Inject constructor(
         }
     }
 
+    /** A volume key while another device plays steps that device. false: not ours. */
+    fun onVolumeKey(up: Boolean): Boolean = spirc.stepRemoteVolume(up)
+
     fun onAndroidVolumeChanged() {
         // Soloist plays on the media stream itself: the key already changed what is heard,
         // SoloistManager only tells Spotify (locally, no round trip through Connect).
@@ -63,17 +66,8 @@ class VolumeController @Inject constructor(
         val spotifyVolume =
             (current.toDouble() / max * SPOTIFY_MAX_VOLUME).toInt().coerceIn(0, SPOTIFY_MAX_VOLUME)
 
-        // Remote volume remains adjustable while paused, without mirroring it to Android.
-        // Capture before debounce so an old gesture can never affect a new target.
-        val remote = spirc.captureRemoteVolume(spotifyVolume)
-        if (!playbackStateHolder.localPlaybackAllowed) {
-            syncJob?.cancel()
-            if (remote != null) syncJob = scope.launch {
-                delay(50)
-                spirc.submitRemote(remote)
-            }
-            return
-        }
+        // Another device has playback: never send it the phone's level (see onVolumeKey).
+        if (!playbackStateHolder.localPlaybackAllowed) return
         playbackStateHolder.setVolume(spotifyVolume)
 
         if (!playbackStateHolder.state.value.isPlaying) return

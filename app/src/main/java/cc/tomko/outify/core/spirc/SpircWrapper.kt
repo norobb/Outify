@@ -9,6 +9,10 @@ import androidx.media3.common.util.UnstableApi
 import cc.tomko.outify.core.RadioResult
 import cc.tomko.outify.core.SpClient
 import cc.tomko.outify.core.connect.ConnectCommand
+import cc.tomko.outify.core.connect.queuesOnRemoteDevice
+import cc.tomko.outify.core.connect.repeatCommands
+import cc.tomko.outify.core.connect.stepVolume
+import cc.tomko.outify.playback.model.PlaybackOwner
 import cc.tomko.outify.core.jam.JamClient
 import cc.tomko.outify.core.connect.ConnectPlay
 import cc.tomko.outify.core.connect.ConnectPlaybackMonitor
@@ -217,6 +221,39 @@ class SpircWrapper @Inject constructor(
         return true
     }
 
+    /** null: no other device plays, take the Soloist or local route. */
+    private fun queueOnOtherDevice(uris: List<String>): Boolean? =
+        if (queuesOnRemoteDevice(connectPlayback.snapshot.value, SoloistManager::isSoloistDevice)) {
+            connectPlayback.addToQueue(uris)
+        } else null
+
+    /** Sends [commands] to the playing device and shows [shown] at once; all or none are allowed. */
+    private fun switchOnRemote(
+        commands: List<Pair<String, Long>>,
+        shown: String,
+        value: Long? = null,
+        repeat: RepeatMode? = null,
+    ): Boolean {
+        val captured = commands.map { (action, v) -> connectPlayback.capture(action, v) ?: return false }
+        if (!captured.all(connectPlayback::submit)) return false
+        captured.firstOrNull()?.let {
+            playbackStateHolder.applySoloistCommand(it.target.deviceId, shown, value, repeat)
+        }
+        return true
+    }
+
+    /** One volume key press on another device. false: the keys belong to the phone. */
+    fun stepRemoteVolume(up: Boolean): Boolean {
+        val state = playbackStateHolder.state.value
+        val current = state.remoteVolume?.takeIf { state.owner == PlaybackOwner.REMOTE } ?: return false
+        setRemoteVolume(stepVolume(current, up))
+        return true
+    }
+
+    fun setRemoteVolume(volume: Int) {
+        switchOnRemote(listOf("volume" to volume.toLong()), "volume", volume.toLong())
+    }
+
     /**
      * Replaces what plays after [playingTrackUri] on the device that has playback (Soloist or
      * another one). null: this phone's librespot has it, or nobody.
@@ -237,9 +274,6 @@ class SpircWrapper @Inject constructor(
     /** The in-app Soloist player's device id while it has playback and its local socket is up. */
     private fun soloistDevice(): String? =
         connectPlayback.snapshot.value?.target?.deviceId?.takeIf { SoloistManager.drivesLocally(it) }
-
-    fun captureRemoteVolume(volume: Int): ConnectCommand? =
-        connectPlayback.capture("volume", volume.toLong())
 
     fun submitRemote(command: ConnectCommand): Boolean = connectPlayback.submit(command)
 
@@ -572,6 +606,10 @@ class SpircWrapper @Inject constructor(
                 if (it) playbackStateHolder.applySoloistCommand(device, "shuffle", if (enabled) 1L else 0L)
             }
         }
+        if (playbackStateHolder.otherDevicePlays) {
+            val value = if (enabled) 1L else 0L
+            return switchOnRemote(listOf("shuffle" to value), "shuffle", value)
+        }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         scope.launch {
             savedQueueRepository.setActiveQueueId(null)
@@ -599,6 +637,12 @@ class SpircWrapper @Inject constructor(
                     device, "repeat", repeat = RepeatMode.fromSettings(repeat, repeatTrack)
                 )
             }
+        }
+        if (playbackStateHolder.otherDevicePlays) {
+            val target = RepeatMode.fromSettings(repeat, repeatTrack)
+            return switchOnRemote(
+                repeatCommands(playbackStateHolder.state.value.repeatMode, target), "repeat", repeat = target,
+            )
         }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         scope.launch {
@@ -692,6 +736,7 @@ class SpircWrapper @Inject constructor(
             return true
         }
         queueInJam(uris)?.let { return it }
+        queueOnOtherDevice(uris)?.let { return it }
         queueOnSoloist(uris)?.let { return it }
         if (!playbackStateHolder.localPlaybackAllowed) return false
         if (!requireReady("addToQueue")) return false
@@ -918,7 +963,8 @@ class SpircWrapper @Inject constructor(
         connectPlayback.snapshot.value?.takeIf { it.isRemote }?.let { current ->
             if (replaceRemoteQueue(uris + current.queue.map { it.uri }, current.uri) == true) return true
         }
-        // Soloist without playback or with a locked queue: after what is queued already.
+        // Soloist without playback or a locked queue: after what is queued already.
+        queueOnOtherDevice(uris)?.let { return it }
         queueOnSoloist(uris)?.let { return it }
         return try {
             withContext(Dispatchers.IO) {
