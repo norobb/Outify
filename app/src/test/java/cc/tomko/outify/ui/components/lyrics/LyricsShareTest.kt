@@ -24,6 +24,13 @@ class LyricsShareTest {
     }
 
     @Test
+    fun `unsynced lyrics have no current line`() {
+        val unsynced = listOf(LyricLine(0, "one"), LyricLine(0, "two"))
+        assertNull(currentShareLine(unsynced, 9000))
+        assertEquals(0, currentShareLine(listOf(LyricLine(0, "one")), 9000))
+    }
+
+    @Test
     fun `selection stops at the limit and can be undone`() {
         val full = (0..6).fold(emptySet<Int>()) { selected, i -> toggleShareLine(selected, i) }
         assertEquals(setOf(0, 1, 2, 3, 4), full)
