@@ -37,6 +37,17 @@ class AlarmTest {
     }
 
     @Test
+    fun alarmThatIsJustDueKeepsItsTimeSoItStillRings() {
+        val due = millis(at(1, 10, 7, 0))
+        val alarm = Alarm(enabled = true, triggerAt = due)
+        listOf(alarm, alarm.copy(daily = true)).forEach {
+            assertEquals(it, it.rescheduled(due, zone))
+            assertEquals(it, it.rescheduled(due + 60_000, zone))
+        }
+        assertFalse(alarm.rescheduled(due + 60_001, zone).enabled)
+    }
+
+    @Test
     fun rampRisesFromOneToTarget() {
         assertEquals(1, rampStep(0, 60_000, 9))
         assertEquals(5, rampStep(30_000, 60_000, 9))

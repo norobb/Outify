@@ -30,12 +30,17 @@ fun nextTrigger(now: ZonedDateTime, hour: Int, minute: Int): Long {
     return next.toInstant().toEpochMilli()
 }
 
+/** How long after its time an alarm may still be on its way to the receiver. */
+private const val DELIVERY_GRACE_MS = 60_000L
+
 /**
  * The alarm as it has to be scheduled at [nowMs]: a one-shot whose time passed while nothing
- * could ring (phone off) is switched off instead of ringing late or a day later.
+ * could ring (phone off) is switched off instead of ringing late or a day later. An alarm that
+ * is only just due keeps its time, so that restoring cannot cancel it before it has rung.
  */
 fun Alarm.rescheduled(nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm = when {
     !enabled -> copy(triggerAt = 0)
+    triggerAt in nowMs - DELIVERY_GRACE_MS..nowMs -> this
     !daily && triggerAt in 1..nowMs -> copy(enabled = false, triggerAt = 0)
     else -> copy(triggerAt = nextTrigger(Instant.ofEpochMilli(nowMs).atZone(zone), hour, minute))
 }
