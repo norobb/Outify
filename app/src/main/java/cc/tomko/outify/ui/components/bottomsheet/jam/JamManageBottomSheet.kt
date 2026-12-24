@@ -1,6 +1,11 @@
 package cc.tomko.outify.ui.components.bottomsheet.jam
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.Intent
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
@@ -26,6 +33,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,6 +46,8 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,15 +71,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
+import cc.tomko.outify.MainActivity
 import cc.tomko.outify.R
 import cc.tomko.outify.core.jam.Jam
+import cc.tomko.outify.core.jam.decodeQr
+import cc.tomko.outify.core.jam.jamInviteLink
 import cc.tomko.outify.data.setting.LocalUiSettings
 import cc.tomko.outify.ui.components.SmartImage
 import cc.tomko.outify.ui.components.segmentedShape
@@ -78,8 +97,11 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 data class JamMemberUi(
     val id: String,
@@ -124,6 +146,38 @@ fun JamManageBottomSheet(
         if (available) viewModel.refreshJam()
     }
 
+    val context = LocalContext.current
+    var link by rememberSaveable { mutableStateOf("") }
+    var joinError by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    // The deep link logic resolves short links and shows the preview to join from.
+    fun join(invite: String) {
+        onDismiss()
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, invite.toUri(), context, MainActivity::class.java)
+        )
+    }
+
+    val photo = remember { File(context.cacheDir, "jam_scan/qr.jpg") }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                try {
+                    if (taken) readQrPhoto(photo) else null
+                } finally {
+                    photo.delete()
+                }
+            }
+            if (!taken) return@launch
+            val invite = text?.let(::jamInviteLink)
+            when {
+                invite != null -> join(invite)
+                text != null -> joinError = R.string.jam_invalid_link
+                else -> joinError = R.string.jam_no_qr
+            }
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -155,6 +209,33 @@ fun JamManageBottomSheet(
                         enabled = available && action == null,
                         available = available,
                         onStart = viewModel::startJam,
+                    )
+                }
+                item(key = "join") {
+                    JamJoinCard(
+                        link = link,
+                        error = joinError?.let { stringResource(it) },
+                        onLinkChange = {
+                            link = it
+                            joinError = null
+                        },
+                        onJoin = {
+                            val invite = jamInviteLink(link)
+                            if (invite != null) join(invite)
+                            else joinError = R.string.jam_invalid_link
+                        },
+                        onScan = {
+                            joinError = null
+                            photo.parentFile?.mkdirs()
+                            val uri = FileProvider.getUriForFile(
+                                context, "${context.packageName}.files", photo,
+                            )
+                            try {
+                                camera.launch(uri)
+                            } catch (_: ActivityNotFoundException) {
+                                joinError = R.string.jam_no_camera
+                            }
+                        },
                     )
                 }
             } else {
@@ -419,6 +500,66 @@ private fun JamStartCard(
             }
         }
     }
+}
+
+@Composable
+private fun JamJoinCard(
+    link: String,
+    error: String?,
+    onLinkChange: (String) -> Unit,
+    onJoin: () -> Unit,
+    onScan: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.padding(top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = link,
+                onValueChange = onLinkChange,
+                label = { Text(stringResource(R.string.jam_link_label)) },
+                singleLine = true,
+                isError = error != null,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(onGo = { onJoin() }),
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalButton(onClick = onJoin, enabled = link.isNotBlank()) {
+                Text(stringResource(R.string.jam_join_link))
+            }
+        }
+        OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
+            Icon(
+                Icons.Default.QrCodeScanner,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.jam_scan_qr))
+        }
+        if (error != null) JamErrorBanner(message = error)
+    }
+}
+
+/** Reads the QR code in [photo], scaled down to at most about 2000 pixels a side. */
+private fun readQrPhoto(photo: File): String? {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(photo.path, options)
+    var sample = 1
+    while (maxOf(options.outWidth, options.outHeight) / sample > 2000) sample *= 2
+    options.inSampleSize = sample
+    options.inJustDecodeBounds = false
+    val bitmap = BitmapFactory.decodeFile(photo.path, options) ?: return null
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    return decodeQr(pixels, bitmap.width, bitmap.height)
 }
 
 /* In a Jam */

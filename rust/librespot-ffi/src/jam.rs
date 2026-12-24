@@ -222,18 +222,26 @@ async fn invitation_or_owned_current(
 
 /// Kick member from Jam. Host only
 pub async fn kick(session: &Session, member_id: &str) -> Result<(), Error> {
-    let endpoint = format!(
-        "{REMOVE_MEMBER}/{}/member/{}/kick?local_device_id={}",
-        session.session_id(),
-        member_id,
-        session.device_id()
-    );
+    let read = current_read(session)
+        .await?
+        .ok_or_else(|| Error::failed_precondition("not in a Jam"))?;
+    let endpoint = kick_endpoint(&read.id, member_id, session.device_id())?;
     session
         .spclient()
         .request(&Method::POST, &endpoint, Some(headers(session, true)), None)
         .await
         .map_err(|e| Error::new(e.kind, format!("failed to kick member {member_id}: {e}")))?;
     Ok(())
+}
+
+/// `jam_id` is the Jam's own session id, not the playback session id.
+fn kick_endpoint(jam_id: &str, member_id: &str, device_id: &str) -> Result<String, Error> {
+    if !is_path_id(jam_id) {
+        return Err(Error::data_loss("the Jam has an invalid session id"));
+    }
+    Ok(format!(
+        "{REMOVE_MEMBER}/{jam_id}/member/{member_id}/kick?local_device_id={device_id}"
+    ))
 }
 
 /// The command that adds a track or episode to the Jam's queue (the host's player queue).
@@ -631,6 +639,15 @@ mod tests {
         let post = headers(&session, true);
         assert_eq!(post["spotify-connection-id"], "dealer-connection");
         assert_eq!(post[CONTENT_LENGTH], "0");
+    }
+
+    #[test]
+    fn kicking_addresses_the_jam_by_its_own_id() {
+        assert_eq!(
+            kick_endpoint("Jam1", "guest", "dev").unwrap(),
+            format!("{REMOVE_MEMBER}/Jam1/member/guest/kick?local_device_id=dev")
+        );
+        assert!(kick_endpoint("../x", "guest", "dev").is_err());
     }
 
     #[tokio::test]
