@@ -110,6 +110,8 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
                 .show()
         }
 
+        cc.tomko.outify.playback.MusicAudioSession.announce(this)
+
         // Soloist must know whether it is enabled before Spirc decides on auto transfer.
         cc.tomko.outify.soloist.SoloistManager.init(applicationContext)
 
@@ -127,6 +129,12 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
         appScope.launch {
             settingsRepository.crossfadeMillis.collect {
                 cc.tomko.outify.soloist.SoloistManager.setCrossfade(it)
+            }
+        }
+
+        appScope.launch {
+            settingsRepository.equalizer.collect {
+                cc.tomko.outify.playback.MusicEqualizer.apply(applicationContext, it.enabled, it.curve)
             }
         }
 

@@ -162,6 +162,7 @@ class AudioEngine(
                     .setAudioFormat(formatBuilder)
                     .setBufferSizeInBytes(bufferSize)
                     .setTransferMode(AudioTrack.MODE_STREAM)
+                    .setSessionId(MusicAudioSession.id(context))
                     .build()
 
                 if (newTrack.state != AudioTrack.STATE_INITIALIZED) {
