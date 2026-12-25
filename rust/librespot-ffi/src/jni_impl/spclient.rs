@@ -1367,3 +1367,32 @@ pub extern "system" fn remove_playlist_positions(
         }
     }
 }
+
+#[unsafe(export_name = "Java_cc_tomko_outify_core_SpClient_restorePlaylistPositions")]
+pub extern "system" fn restore_playlist_positions(
+    mut env: JNIEnv,
+    _class: JClass,
+    playlist_id: JString,
+    backup: JString,
+) -> jboolean {
+    let (Ok(playlist_id), Ok(backup)) = (
+        env.get_string(&playlist_id).map(String::from),
+        env.get_string(&backup).map(String::from),
+    ) else {
+        error!("jni get_string failed for restore_playlist_positions");
+        return 0;
+    };
+
+    let result = crate::network_rt().block_on(async {
+        let session = crate::session::with_session(Clone::clone)?;
+        crate::playlist_cleanup::restore(&session, &playlist_id, &backup).await
+    });
+
+    match result {
+        Ok(()) => 1,
+        Err(e) => {
+            error!("restore_playlist_positions failed: {e}");
+            0
+        }
+    }
+}
