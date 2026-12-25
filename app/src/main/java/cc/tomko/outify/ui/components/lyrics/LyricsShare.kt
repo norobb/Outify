@@ -12,8 +12,12 @@ private const val MAX_CARD_LUMINANCE = 0.18f
 /** The lines that can be put on a card; instrumental gaps are left out. */
 fun shareableLines(lines: List<LyricLine>): List<LyricLine> = lines.filter { it.text.isNotBlank() }
 
-/** Index into [shareableLines] of the line sung at [positionMs], or null before it or in a gap. */
+/**
+ * Index into [shareableLines] of the line sung at [positionMs], or null before it, in a gap, or
+ * when the lyrics are unsynced (every line carries the same timestamp).
+ */
 fun currentShareLine(lines: List<LyricLine>, positionMs: Long): Int? {
+    if (lines.size > 1 && lines.all { it.timestampMs == lines[0].timestampMs }) return null
     val current = lines.lastOrNull { it.timestampMs <= positionMs } ?: return null
     return shareableLines(lines).indexOf(current).takeIf { it >= 0 }
 }
