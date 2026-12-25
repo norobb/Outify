@@ -18,6 +18,7 @@ use crate::{
 };
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const REFRESH_TIMEOUT: Duration = Duration::from_secs(5);
 static MANAGER: Lazy<Mutex<Manager>> = Lazy::new(|| Mutex::new(Manager::default()));
 
 #[derive(Clone, Debug)]
@@ -50,6 +51,7 @@ impl Operation {
 
     async fn execute<'a, K, Q, I, J>(
         &'a self,
+        known: Option<Jam>,
         start: impl Future<Output = Result<Jam, Error>>,
         current: impl Future<Output = Result<Option<Jam>, Error>>,
         leave: impl Future<Output = Result<(), Error>>,
@@ -70,14 +72,35 @@ impl Operation {
             Self::Leave => leave.await.map(|()| None),
             Self::Kick(member_id) => {
                 kick(member_id).await?;
-                current.await
+                Ok(refresh_after_mutation(current, known).await)
             }
             Self::AddToQueue(uri) => {
                 queue(uri).await?;
-                current.await
+                Ok(refresh_after_mutation(current, known).await)
             }
             Self::Info(token) => info(token).await.map(Some),
             Self::Join(token, join_mode) => join(token, join_mode.clone()).await.map(Some),
+        }
+    }
+}
+
+/// The mutation already reached Spotify: reporting a failed refresh as a failed
+/// operation would make the user retry and add duplicates.
+// shortcut: a mutation slower than REQUEST_TIMEOUT - REFRESH_TIMEOUT can still be
+// reported as timed out; give the refresh its own deadline outside if that shows up.
+async fn refresh_after_mutation(
+    current: impl Future<Output = Result<Option<Jam>, Error>>,
+    known: Option<Jam>,
+) -> Option<Jam> {
+    match tokio::time::timeout(REFRESH_TIMEOUT, current).await {
+        Ok(Ok(jam)) => jam,
+        Ok(Err(error)) => {
+            warn!("jam: refresh failed: {error}");
+            known
+        }
+        Err(_) => {
+            warn!("jam: refresh timed out");
+            known
         }
     }
 }
@@ -314,14 +337,15 @@ async fn perform(mut context: Context, operation: Operation) -> Result<Option<Ja
             while context.session.connection_id().is_empty() {
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
-            let revision = {
+            let (revision, known) = {
                 let manager = MANAGER.lock().unwrap();
                 if manager.generation != context.generation {
                     return Err("Jam session was replaced or shut down".to_string());
                 }
-                manager.revision
+                (manager.revision, manager.jam.clone())
             };
             let jam = operation.execute(
+                known,
                 jam::start(&context.session),
                 jam::current(&context.session),
                 jam::leave(&context.session),
@@ -343,6 +367,7 @@ mod tests {
     async fn startup_lookup(current: Result<Option<Jam>, Error>) -> Result<Option<Jam>, Error> {
         STARTUP_OPERATION
             .execute(
+                None,
                 async { panic!("startup must not create a Jam") },
                 async { current },
                 async { panic!("startup must not leave an existing Jam") },
@@ -364,6 +389,7 @@ mod tests {
         let kicked_ref = &kicked;
         let result = Operation::Kick("member-id".into())
             .execute(
+                None,
                 async { panic!("kick must not start a Jam") },
                 async {
                     assert!(kicked.get(), "refresh must happen after kicking");
@@ -391,6 +417,7 @@ mod tests {
         let queued_ref = &queued;
         let result = Operation::AddToQueue("spotify:track:abc".into())
             .execute(
+                None,
                 async { panic!("queueing must not start a Jam") },
                 async {
                     assert!(queued.get(), "refresh must happen after queueing");
@@ -440,6 +467,36 @@ mod tests {
             result.unwrap_err().kind,
             librespot_core::error::ErrorKind::Unavailable
         );
+    }
+
+    #[tokio::test]
+    async fn a_failed_or_hanging_refresh_does_not_fail_a_sent_mutation() {
+        let known = Some(Jam::default());
+        for operation in [
+            Operation::Kick("member-id".into()),
+            Operation::AddToQueue("spotify:track:abc".into()),
+        ] {
+            for hangs in [false, true] {
+                let result = operation
+                    .execute(
+                        known.clone(),
+                        async { panic!("must not start a Jam") },
+                        async move {
+                            if hangs {
+                                std::future::pending::<()>().await;
+                            }
+                            Err(Error::unavailable("offline"))
+                        },
+                        async { panic!("must not leave the Jam") },
+                        |_| async { Ok(()) },
+                        |_| async { Ok(()) },
+                        |_| async { panic!("must not preview an invitation") },
+                        |_, _| async { panic!("must not join a Jam") },
+                    )
+                    .await;
+                assert_eq!(result.unwrap(), known);
+            }
+        }
     }
 
     #[test]
