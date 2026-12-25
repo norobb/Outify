@@ -39,6 +39,12 @@ interface PlayHistoryDao {
     @Query("SELECT DISTINCT uri FROM play_history WHERE uri LIKE 'spotify:track:%'")
     suspend fun playedTrackUris(): List<String>
 
+    @Query(
+        """SELECT uri FROM play_history WHERE uri LIKE 'spotify:track:%'
+           GROUP BY uri ORDER BY MAX(playedAt) DESC LIMIT :limit"""
+    )
+    suspend fun lastPlayedTrackUris(limit: Int): List<String>
+
     /** Liked songs per artist, the second taste signal next to plays. */
     @Query(
         """SELECT ta.artistId AS `key`, '' AS name, NULL AS imageUrl, COUNT(*) AS plays, 0 AS totalMs

@@ -35,8 +35,31 @@ private const val TAG = "SpircController"
 /** Upper bound for [SpircController.restartAndAwaitReady]. */
 private const val RESTART_TIMEOUT_MS = 30_000L
 
-/** Waits before the restarts after a new network; DNS often needs a moment. */
-private val NETWORK_RETRY_DELAYS_MS = listOf(2_000L, 10_000L, 30_000L, 60_000L)
+/** Waits before the restarts while there is a network; DNS often needs a moment. The last one repeats. */
+private val RETRY_DELAYS_MS = listOf(2_000L, 10_000L, 30_000L, 60_000L, 300_000L)
+
+/**
+ * The native side gives up after a few attempts and does not try again by itself. A dead zone on the
+ * road ends sessions without any network change, so this keeps watching for as long as it is collected.
+ */
+internal suspend fun keepSessionAlive(
+    state: StateFlow<SpircState>,
+    signedIn: suspend () -> Boolean,
+    restart: () -> Unit,
+) {
+    var failures = 0
+    while (true) {
+        if (state.first { it == SpircState.Ready || it == SpircState.Failed } == SpircState.Ready) {
+            failures = 0
+            state.first { it != SpircState.Ready }
+            continue
+        }
+        delay(RETRY_DELAYS_MS[minOf(failures++, RETRY_DELAYS_MS.lastIndex)])
+        if (state.value != SpircState.Failed) continue
+        // Signing in restarts the runtime itself.
+        if (signedIn()) restart() else state.first { it != SpircState.Failed }
+    }
+}
 
 /**
  * Owns the spirc lifecycle.
@@ -90,7 +113,15 @@ class SpircController @Inject constructor(
         } catch (error: JamException) {
             Log.w(TAG, "Jam listener registration failed", error)
         }
-        spirc.scope.launch { offline.network.collectLatest { if (it.online) reviveAfterNetworkLoss() } }
+        spirc.scope.launch {
+            offline.network.collectLatest {
+                if (it.online) keepSessionAlive(
+                    state,
+                    signedIn = { withContext(Dispatchers.IO) { authManager.hasCachedCredentials() } },
+                    restart = { restart("session lost") },
+                )
+            }
+        }
         session.initializeSession(object : SessionCallback {
             override fun onInitialized() {
                 spirc.scope.launch {
@@ -163,18 +194,13 @@ class SpircController @Inject constructor(
         }
     }
 
-    /** The native side gives up after a few attempts without network and does not try again by itself. */
-    private suspend fun reviveAfterNetworkLoss() {
-        for (wait in NETWORK_RETRY_DELAYS_MS) {
-            if (awaitSettled() == SpircState.Ready) return
-            delay(wait)
-            if (_state.value != SpircState.Failed) continue
-            if (!withContext(Dispatchers.IO) { authManager.hasCachedCredentials() }) return
-            restart("network returned")
-        }
+    /** Someone needs the session now: do not wait for the next retry. */
+    fun restartIfFailed(reason: String) {
+        if (_state.value == SpircState.Failed) restart(reason)
     }
 
-    private suspend fun awaitSettled(): SpircState =
+    /** Waits until a start or rebuild under way has ended, well or not. */
+    suspend fun awaitSettled(): SpircState =
         state.first { it == SpircState.Ready || it == SpircState.Failed }
 
     /**

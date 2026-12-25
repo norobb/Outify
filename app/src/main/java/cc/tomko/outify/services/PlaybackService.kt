@@ -58,6 +58,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -244,6 +245,15 @@ class PlaybackService : MediaLibraryService(),
         selfBrowserFuture = browserFuture
         browserFuture.addListener({ browserFuture.get() }, MoreExecutors.directExecutor())
 
+        // Android Auto may have opened these before Spotify was reachable.
+        scope.launch {
+            spirc.isUsableFlow.filter { it }.collect {
+                listOf(MediaLibrarySessionCallback.HOME, PLAYLIST).forEach {
+                    mediaLibrarySession?.notifyChildrenChanged(it, Int.MAX_VALUE, null)
+                }
+            }
+        }
+
         // Player acquires focus only for local output, never for a remote media session.
 
         // A like made in the app changes the notification's button too.
@@ -428,6 +438,7 @@ class PlaybackService : MediaLibraryService(),
                         RepeatMode.ALL -> CommandButton.ICON_REPEAT_ALL
                     }
                 )
+                    .apply { if (repeatMode == RepeatMode.NONE) setCustomIconResId(R.drawable.media_repeat_off) }
                     .setDisplayName(
                         getString(
                             when (player.repeatMode) {

@@ -20,6 +20,7 @@ import cc.tomko.outify.ALBUM_COVER_URL
 import cc.tomko.outify.MediaSessionConstants
 import cc.tomko.outify.R
 import cc.tomko.outify.core.SpClient
+import cc.tomko.outify.core.home.HomeItem
 import cc.tomko.outify.core.model.CoverSize
 import cc.tomko.outify.core.model.Track
 import cc.tomko.outify.core.model.getCover
@@ -28,6 +29,7 @@ import cc.tomko.outify.core.spirc.SpircWrapper
 import cc.tomko.outify.core.home.NativeHomeFeedClient
 import cc.tomko.outify.core.model.OutifyUri
 import cc.tomko.outify.data.dao.LikedDao
+import cc.tomko.outify.data.dao.PlayHistoryDao
 import cc.tomko.outify.data.metadata.AlbumMetadataHelper
 import cc.tomko.outify.data.metadata.Metadata
 import cc.tomko.outify.data.metadata.PlaylistMetadataHelper
@@ -40,6 +42,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -63,6 +66,7 @@ class MediaLibrarySessionCallback @Inject constructor(
     private val albumHelper: AlbumMetadataHelper,
     private val playlistHelper: PlaylistMetadataHelper,
     private val likedDao: LikedDao,
+    private val playHistoryDao: PlayHistoryDao,
     private val settings: cc.tomko.outify.data.repository.SettingsRepository,
 ) : MediaLibraryService.MediaLibrarySession.Callback {
 
@@ -157,6 +161,7 @@ class MediaLibrarySessionCallback @Inject constructor(
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = future {
+        spircController.restartIfFailed("media browser")
         // Legacy browsers (Android Auto) ask without paging, i.e. pageSize = Int.MAX_VALUE.
         val size = pageSize.coerceIn(1, MAX_PAGE)
         val from = page.toLong() * size
@@ -170,16 +175,45 @@ class MediaLibrarySessionCallback @Inject constructor(
             parentId == PlaybackService.PLAYLIST -> getPlaylists(offset, size)
             parentId == PlaybackService.LIKED -> getLikedTracks(offset, size)
             parentId == PlaybackService.RECENT -> getRecentTracks().window(offset, size)
-            parentId.startsWith("spotify:album:") ->
-                tracksOf(albumHelper.getAlbumMetadata(parentId)?.tracks.orEmpty().window(offset, size), parentId)
-            parentId.startsWith("spotify:artist:") -> getArtistPage(parentId).window(offset, size)
-            parentId.contains(":playlist:") -> tracksOf(
-                playlistHelper.getPlaylistMetadata(parentId)?.contents.orEmpty().map { it.uri }.window(offset, size),
-                parentId
-            )
-            else -> emptyList()
+            else -> getPage(parentId, offset, size).ifEmpty {
+                // Not stored on the phone: it needs the session, which may just be starting.
+                if (spirc.isUsable) emptyList()
+                else {
+                    withTimeoutOrNull(ONLINE_WAIT_MS) { spircController.awaitSettled() }
+                    getPage(parentId, offset, size)
+                }
+            }
         }
         LibraryResult.ofItemList(items, params)
+    }
+
+    private suspend fun getPage(uri: String, offset: Int, size: Int): List<MediaItem> = when {
+        uri.startsWith("spotify:album:") ->
+            tracksOf(albumHelper.getAlbumMetadata(uri)?.tracks.orEmpty().window(offset, size), uri)
+        uri.startsWith("spotify:artist:") -> getArtistPage(uri).window(offset, size)
+        uri.contains(":playlist:") -> tracksOf(
+            playlistHelper.getPlaylistMetadata(uri)?.contents.orEmpty().map { it.uri }.window(offset, size),
+            uri
+        )
+        else -> emptyList()
+    }
+
+    /**
+     * What Spotify answers, or null when there is no session or it takes too long for a car screen.
+     * The JNI calls block and cannot be cancelled, so a late one is left behind.
+     */
+    private suspend fun <T> online(block: suspend () -> T): T? = withTimeoutOrNull(ONLINE_WAIT_MS) {
+        scope.async(Dispatchers.IO) {
+            spircController.awaitSettled()
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("MediaLibrary", "Spotify request failed", e)
+                null
+            }
+        }.await()
     }
 
     override fun onGetItem(
@@ -187,7 +221,8 @@ class MediaLibrarySessionCallback @Inject constructor(
         browser: MediaSession.ControllerInfo,
         mediaId: String
     ): ListenableFuture<LibraryResult<MediaItem>> {
-        val item = service.player.currentMediaItem
+        // Media3 drops a tab's subscription, and with it later updates, when its item is unknown.
+        val item = getRootChildren().find { it.mediaId == mediaId } ?: service.player.currentMediaItem
         return if (item != null && item.mediaId == mediaId) {
             Futures.immediateFuture(LibraryResult.ofItem(item, null))
         } else {
@@ -201,6 +236,7 @@ class MediaLibrarySessionCallback @Inject constructor(
         query: String,
         params: MediaLibraryService.LibraryParams?
     ): ListenableFuture<LibraryResult<Void>> = future {
+        spircController.restartIfFailed("media search")
         val count = cachedSearch(query).size
         // Media3 answers legacy browsers synchronously from this call; keep it on the main thread.
         withContext(Dispatchers.Main) { session.notifySearchResultChanged(browser, query, count, params) }
@@ -233,8 +269,10 @@ class MediaLibrarySessionCallback @Inject constructor(
 
     private suspend fun play(item: MediaItem) {
         val request = item.requestMetadata
+        spircController.restartIfFailed("media play")
         val target = if (request.searchQuery != null || request.extras != null && item.mediaId.isEmpty()) {
             // Voice command (Gemini / Assistant); empty query → shuffle liked songs.
+            spirc.awaitUsable()
             val uri = withContext(Dispatchers.IO) { VoiceSearch.resolve(spClient, request.searchQuery, request.extras) }
             if (uri == null) {
                 withContext(Dispatchers.IO) { spirc.shuffleLoad(OutifyUri.Liked.toUriString()) }
@@ -243,7 +281,11 @@ class MediaLibrarySessionCallback @Inject constructor(
             uri.toTarget()
         } else item.mediaId.toTarget()
         val (context, track) = target ?: return
-        withContext(Dispatchers.IO) { spirc.load(context, track) }
+        withContext(Dispatchers.IO) {
+            val ready = spirc.isUsable
+            // Refused while the session starts (unless downloaded): play it once it is there.
+            if (!spirc.load(context, track) && !ready && spirc.awaitUsable()) spirc.load(context, track)
+        }
     }
 
     /** "context#track" plays the track inside its context; a lone URI is its own context. */
@@ -292,20 +334,25 @@ class MediaLibrarySessionCallback @Inject constructor(
     private fun getRootChildren(): List<MediaItem> = listOf(
         folder(HOME, context.getString(R.string.media_recommended)),
         folder(PlaybackService.RECENT, context.getString(R.string.media_recently_played)),
-        folder(PlaybackService.LIKED, context.getString(R.string.common_liked_songs)),
+        folder(PlaybackService.LIKED, context.getString(R.string.media_liked_songs)),
         folder(PlaybackService.PLAYLIST, context.getString(R.string.search_section_playlists)),
     )
 
     private suspend fun getHome(): List<MediaItem> {
-        val feed = homeFeed.home(metadata.getCollectionSession())
-        val items = feed.recent + feed.pickedAlbums + feed.sections.flatMap { it.items }
-        return items.distinctBy { it.uri }.mapNotNull {
-            when (it.kind) {
-                "album", "playlist" -> folder(it.uri, it.title, it.subtitle, it.imageUrl)
-                "track" -> it.track?.toMediaItem(it.uri)
-                else -> null
-            }
-        }.take(40)
+        val items = online {
+            val feed = homeFeed.home(metadata.getCollectionSession())
+            (feed.recent + feed.pickedAlbums + feed.sections.flatMap { it.items }).toMediaItems()
+        }
+        // Without Spotify: what is on the phone, until PlaybackService announces the session.
+        return items.orEmpty().ifEmpty { getPlayedTracks() + getPlaylists(0, MAX_PAGE) }.take(40)
+    }
+
+    private fun List<HomeItem>.toMediaItems(): List<MediaItem> = distinctBy { it.uri }.mapNotNull {
+        when (it.kind) {
+            "album", "playlist" -> folder(it.uri, it.title, it.subtitle, it.imageUrl)
+            "track" -> it.track?.toMediaItem(it.uri)
+            else -> null
+        }
     }
 
     /** The suggestion row cannot browse into folders, so every entry must be directly playable. */
@@ -319,10 +366,13 @@ class MediaLibrarySessionCallback @Inject constructor(
         return tracksOf(ids.map { "spotify:track:$it" }, OutifyUri.Liked.toUriString())
     }
 
-    private suspend fun getRecentTracks(): List<MediaItem> {
-        val raw = spClient.getUserCollection("recent") ?: return emptyList()
-        return tracksOf(extractTrackIds(raw).distinct().take(30).map { "spotify:track:$it" }, null)
+    /** Played while Outify was running, here or on another device; Spotify's own list for a new install. */
+    private suspend fun getRecentTracks(): List<MediaItem> = getPlayedTracks().ifEmpty {
+        online { homeFeed.home(metadata.getCollectionSession()).recent.toMediaItems() }.orEmpty()
     }
+
+    private suspend fun getPlayedTracks(): List<MediaItem> =
+        tracksOf(playHistoryDao.lastPlayedTrackUris(30), null)
 
     /** Artist page: top tracks (playing inside the artist context), then albums and singles. */
     private suspend fun getArtistPage(uri: String): List<MediaItem> = coroutineScope {
@@ -339,13 +389,24 @@ class MediaLibrarySessionCallback @Inject constructor(
     }
 
     private suspend fun getPlaylists(offset: Int, size: Int): List<MediaItem> = coroutineScope {
+        val known = settings.cachedUris.first()
+        // The stored list is there at once; the session, when it is back, brings the current one.
+        val all = if (!spirc.isUsable && known.isNotEmpty()) known
+        else online { metadata.getPlaylistUris().also { settings.saveCachedUris(it) } } ?: known
+        val uris = all.filter { it.contains(":playlist:") }.window(offset, size)
+        val stored = playlistHelper.observePlaylists(uris).first().associateBy { it.uri.substringAfterLast(':') }
         val limit = Semaphore(8)
-        spClient.getRootlist().filter { it.contains(":playlist:") }.window(offset, size).map { uri ->
+        uris.map { uri ->
             async {
-                val name = limit.withPermit {
-                    runCatching { playlistHelper.getPlaylistMetadata(uri)?.attributes?.name }.getOrNull()
+                limit.withPermit {
+                    val playlist = stored[uri.substringAfterLast(':')]
+                        ?: runCatching { playlistHelper.getPlaylistMetadata(uri) }.getOrNull()
+                    folder(
+                        uri,
+                        playlist?.attributes?.name?.takeIf { it.isNotBlank() } ?: uri.substringAfterLast(':'),
+                        art = playlist?.let { runCatching { it.getCover(metadata) }.getOrNull() },
+                    )
                 }
-                folder(uri, name?.takeIf { it.isNotBlank() } ?: uri.substringAfterLast(':'))
             }
         }.awaitAll()
     }
@@ -356,7 +417,7 @@ class MediaLibrarySessionCallback @Inject constructor(
 
     private suspend fun cachedSearch(query: String): List<MediaItem> =
         lastSearch?.takeIf { it.first == query }?.second
-            ?: search(query).also { lastSearch = query to it }
+            ?: online { search(query) }?.also { lastSearch = query to it }.orEmpty()
 
     /** Tracks and context are resolved in one batch; [ctx] lets a tapped track continue its list. */
     private suspend fun tracksOf(uris: List<String>, ctx: String?): List<MediaItem> =
@@ -395,13 +456,11 @@ class MediaLibrarySessionCallback @Inject constructor(
         return artists + tracks + albums + playlists
     }
 
-    private fun extractTrackIds(json: String): List<String> =
-        Regex("""spotify:track:([a-zA-Z0-9]+)""").findAll(json).map { it.groupValues[1] }.toList()
-
     companion object {
         const val HOME = "home"
         const val SUGGESTED = "suggested"
         private const val MAX_PAGE = 200
+        private const val ONLINE_WAIT_MS = 10_000L
 
         private fun <T> List<T>.window(offset: Int, size: Int): List<T> =
             if (offset >= this.size) emptyList() else subList(offset, minOf(this.size, offset + size))

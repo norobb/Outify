@@ -9,11 +9,18 @@ tree lives in `services/MediaLibrarySessionCallback.kt`.
 
 | Root | Content |
 |---|---|
-| Recommended | recently played, picked albums and the home feed's albums, playlists and tracks (up to 40) |
-| Recently Played | the account's recently played tracks (up to 30) |
-| Liked Songs | the liked songs, played in the liked songs context |
+| For you | recently played, picked albums and the home feed's albums, playlists and tracks (up to 40) |
+| Recent | the last played tracks from the [local listening history](./LISTENING_HISTORY.md) (up to 30) |
+| Liked | the liked songs, played in the liked songs context |
 | Playlists | the user's playlists; names are resolved 8 at a time |
 
+- Tab titles stay at nine characters or fewer; Android Auto cuts longer ones off.
+- **Without a Spotify session** (dead zone, app just started) no tab is empty:
+  Recent and Playlists come from the database, For you falls back to both, and
+  a request waits at most 10 s for Spotify. Browsing restarts a failed session;
+  once it is up, For you and Playlists are announced as changed and reload.
+  `SpircController` keeps retrying a lost session while there is a network
+  (2 s up to every 5 min).
 - Albums, playlists and artists open as pages. An artist page has the top 10
   tracks (played in the artist context) and up to 20 albums and singles.
 - Android Auto asks for every child at once (`Int.MAX_VALUE`); pages are capped
@@ -48,6 +55,9 @@ Voice and shortcut entry points can arrive before the app ran: they wait up to
 process.
 
 ## Testing
+- **Browsing without a car**: `AndroidAutoBrowseTest` (`androidTest`) connects
+  over the `MediaBrowserCompat` protocol like Android Auto and loads every
+  tab with the session down. Needs a device where the debug app is signed out.
 - **Android Auto**: Desktop Head Unit (DHU) from the SDK manager. In the Android
   Auto app enable developer mode (tap the version ten times), start the head
   unit server, then `adb forward tcp:5277 tcp:5277` and run `desktop-head-unit`.

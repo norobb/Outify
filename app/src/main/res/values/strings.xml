@@ -407,11 +407,12 @@
     <string name="library_video_episodes">Video episodes available</string>
     <string name="library_album_artwork">Album artwork</string>
     <string name="library_open_liked">Open liked songs</string>
-    <string name="media_recently_played">Recently Played</string>
-    <string name="media_recommended">Recommended</string>
+    <!-- Android Auto tabs: longer titles are cut off -->
+    <string name="media_recently_played">Recent</string>
+    <string name="media_recommended">For you</string>
     <string name="shortcut_search">Search</string>
     <string name="outify_recommendations_widget_description">Recommended albums and playlists</string>
-    <string name="media_liked_songs">Liked Songs</string>
+    <string name="media_liked_songs">Liked</string>
     <string name="media_channel_name">Media Playback</string>
     <string name="settings_interface_desc">Gestures, Appearance, ..</string>
     <string name="settings_playback_desc">Bitrate, Spotify Connect, Gapless, ..</string>
