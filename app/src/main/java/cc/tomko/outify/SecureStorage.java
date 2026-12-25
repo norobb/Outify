@@ -6,6 +6,7 @@ import android.util.Base64;
 
 import com.google.crypto.tink.Aead;
 import com.google.crypto.tink.KeysetHandle;
+import com.google.crypto.tink.aead.AeadConfig;
 import com.google.crypto.tink.aead.AeadKeyTemplates;
 import com.google.crypto.tink.integration.android.AndroidKeysetManager;
 import com.google.gson.Gson;
@@ -69,6 +70,8 @@ public final class SecureStorage {
      */
     public SecureStorage(Context context, String prefsName, String keysetPref, String masterKeyUri)
             throws GeneralSecurityException, IOException {
+        // Without this Tink knows no AES-GCM key manager and every call fails.
+        AeadConfig.register();
         this.prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE);
 
         KeysetHandle handle = new AndroidKeysetManager.Builder()
