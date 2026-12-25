@@ -8,6 +8,7 @@ import cc.tomko.outify.R
 import cc.tomko.outify.core.SpClient
 import cc.tomko.outify.core.model.Playlist
 import cc.tomko.outify.data.metadata.Metadata
+import cc.tomko.outify.data.repository.CleanUpBackups
 import cc.tomko.outify.data.repository.CollectionSessionState
 import cc.tomko.outify.data.repository.StaleCollectionSessionException
 import cc.tomko.outify.ui.notifications.InAppNotificationController
@@ -20,12 +21,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 import javax.inject.Inject
 
 @Serializable
 data class CleanUpScan(
     val revision: String,
+    val uris: List<String>,
     val items: List<CleanUpItem>,
 )
 
@@ -36,13 +40,17 @@ data class CleanUpItem(
     val name: String,
     val artist: String,
     val reason: String,
+    val item: String,
 )
 
 sealed interface CleanUpState {
     data object Scanning : CleanUpState
     data class Found(val scan: CleanUpScan, val selected: Set<Int>) : CleanUpState
     data object Removing : CleanUpState
-    data object Removed : CleanUpState
+    data class Removed(val count: Int) : CleanUpState
+    data object Restoring : CleanUpState
+    data object Restored : CleanUpState
+    data object RestoreFailed : CleanUpState
     data object Failed : CleanUpState
 }
 
@@ -56,8 +64,15 @@ class CleanUpPlaylistViewModel @Inject constructor(
     private val _state = MutableStateFlow<CleanUpState?>(null)
     val state = _state.asStateFlow()
 
+    private val backups = CleanUpBackups(File(context.noBackupFilesDir, "cleanup"))
+    private val _canUndo = MutableStateFlow(false)
+    val canUndo = _canUndo.asStateFlow()
+
     fun start(playlist: Playlist) {
-        if (_state.value == null) scan(playlist)
+        if (_state.value == null) {
+            _canUndo.value = backups.latest(playlist.id) != null
+            scan(playlist)
+        }
     }
 
     fun scan(playlist: Playlist) {
@@ -96,6 +111,10 @@ class CleanUpPlaylistViewModel @Inject constructor(
             val removed = try {
                 val lease = collectionSessions.requireCurrent()
                 val success = withContext(Dispatchers.IO) {
+                    // Throws if it cannot be written, so nothing unsaved is ever removed.
+                    val removing = found.scan.items.filter { it.index in found.selected }
+                    backups.save(playlist.id, Json.encodeToString(found.scan.copy(items = removing)))
+                    _canUndo.value = true
                     spClient.removePlaylistPositions(
                         playlist.id,
                         found.scan.revision,
@@ -127,7 +146,37 @@ class CleanUpPlaylistViewModel @Inject constructor(
                 context.resources.getQuantityString(R.plurals.cleanup_removed, count, count),
                 durationMillis = 2000L,
             )
-            _state.value = CleanUpState.Removed
+            _state.value = CleanUpState.Removed(count)
+        }
+    }
+
+    fun undo(playlist: Playlist) {
+        when (_state.value) {
+            null, CleanUpState.Scanning, CleanUpState.Removing, CleanUpState.Restoring -> return
+            else -> _state.value = CleanUpState.Restoring
+        }
+        viewModelScope.launch {
+            val restored = try {
+                val lease = collectionSessions.requireCurrent()
+                val success = withContext(Dispatchers.IO) {
+                    val backup = checkNotNull(backups.latest(playlist.id))
+                    spClient.restorePlaylistPositions(playlist.id, backup.readText())
+                        .also { if (it) backup.delete() }
+                }
+                collectionSessions.ensureCurrent(lease)
+                success
+            } catch (e: StaleCollectionSessionException) {
+                false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("CleanUpPlaylist", "undo failed", e)
+                false
+            }
+            _canUndo.value = backups.latest(playlist.id) != null
+            if (restored) metadata.getPlaylistMetadata(playlist.uri, allowCached = false)
+            _state.value =
+                if (restored) CleanUpState.Restored else CleanUpState.RestoreFailed
         }
     }
 }

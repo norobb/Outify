@@ -992,7 +992,12 @@
     <string name="cleanup_failed">Could not finish. The playlist may have changed; retry to check again.</string>
     <string name="cleanup_duplicate">Duplicate</string>
     <string name="cleanup_unavailable">Unavailable</string>
-    <string name="cleanup_no_undo">Removing cannot be undone.</string>
+    <string name="cleanup_backup_note">A copy is saved on this device so you can undo.</string>
+    <string name="cleanup_undo">Undo last removal</string>
+    <string name="cleanup_restoring">Restoring…</string>
+    <string name="cleanup_restored">Songs put back</string>
+    <string name="cleanup_check_again">Check again</string>
+    <string name="cleanup_undo_failed">Could not undo. It only works while the playlist is unchanged since the removal; your copy is kept.</string>
     <string name="cleanup_remove">Remove %1$d</string>
     <plurals name="cleanup_removed">
         <item quantity="one">Removed %1$d item</item>

@@ -14,6 +14,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -41,10 +43,9 @@ fun CleanUpPlaylistBottomSheet(
 ) {
     val state by viewModel.state.collectAsState()
 
+    val canUndo by viewModel.canUndo.collectAsState()
+
     LaunchedEffect(playlist.id) { viewModel.start(playlist) }
-    LaunchedEffect(state) {
-        if (state == CleanUpState.Removed) onDismiss()
-    }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -62,8 +63,22 @@ fun CleanUpPlaylistBottomSheet(
 
             when (val current = state) {
                 null, CleanUpState.Scanning -> Progress(stringResource(R.string.cleanup_scanning))
-                CleanUpState.Removing, CleanUpState.Removed ->
-                    Progress(stringResource(R.string.cleanup_removing))
+                CleanUpState.Removing -> Progress(stringResource(R.string.cleanup_removing))
+
+                is CleanUpState.Removed -> Text(
+                    pluralStringResource(R.plurals.cleanup_removed, current.count, current.count)
+                )
+
+                CleanUpState.Restoring -> Progress(stringResource(R.string.cleanup_restoring))
+
+                CleanUpState.Restored -> {
+                    Text(stringResource(R.string.cleanup_restored))
+                    Button(onClick = { viewModel.scan(playlist) }) {
+                        Text(stringResource(R.string.cleanup_check_again))
+                    }
+                }
+
+                CleanUpState.RestoreFailed -> Text(stringResource(R.string.cleanup_undo_failed))
 
                 CleanUpState.Failed -> {
                     Text(stringResource(R.string.cleanup_failed))
@@ -85,7 +100,7 @@ fun CleanUpPlaylistBottomSheet(
                         }
                     }
                     Text(
-                        text = stringResource(R.string.cleanup_no_undo),
+                        text = stringResource(R.string.cleanup_backup_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -96,6 +111,17 @@ fun CleanUpPlaylistBottomSheet(
                     ) {
                         Text(stringResource(R.string.cleanup_remove, current.selected.size))
                     }
+                }
+            }
+
+            val busy = state == null || state == CleanUpState.Scanning ||
+                state == CleanUpState.Removing || state == CleanUpState.Restoring
+            if (canUndo && !busy) {
+                OutlinedButton(
+                    onClick = { viewModel.undo(playlist) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.cleanup_undo))
                 }
             }
         }
