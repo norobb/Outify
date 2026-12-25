@@ -2,14 +2,17 @@
 use crate::{metadata::batch, playlist_api};
 use librespot_core::{Error, Session, SpotifyUri, date::Date};
 use librespot_metadata::{Track, restriction::Restrictions};
-use librespot_protocol::extension_kind::ExtensionKind;
-use serde::Serialize;
+use librespot_protocol::{extension_kind::ExtensionKind, playlist4_external::Item};
+use protobuf::Message;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Serialize)]
 pub struct Scan {
     /// Hex playlist revision the positions belong to.
     revision: String,
+    /// Every entry at that revision, so a later undo can tell whether the playlist changed.
+    uris: Vec<String>,
     items: Vec<Finding>,
 }
 
@@ -20,6 +23,8 @@ struct Finding {
     name: String,
     artist: String,
     reason: Reason,
+    /// The whole protobuf entry (hex), so undo can send its date added and added-by back.
+    item: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -109,8 +114,13 @@ pub async fn scan(session: &Session, id: &str) -> Result<Scan, Error> {
         }
     }
 
+    for finding in &mut items {
+        finding.item = hex(&content.contents.items[finding.index].write_to_bytes()?);
+    }
+
     Ok(Scan {
         revision: hex(content.revision()),
+        uris,
         items,
     })
 }
@@ -122,6 +132,35 @@ pub async fn remove(
     indices: &[usize],
 ) -> Result<(), Error> {
     playlist_api::remove_at(session, id, &unhex(revision)?, indices).await
+}
+
+/// What Kotlin saved before removing: the scan cut down to the removed entries.
+#[derive(Deserialize)]
+struct Backup {
+    uris: Vec<String>,
+    items: Vec<Saved>,
+}
+
+#[derive(Deserialize)]
+struct Saved {
+    index: usize,
+    item: String,
+}
+
+/// Put the entries of a backup back where they were.
+pub async fn restore(session: &Session, id: &str, backup: &str) -> Result<(), Error> {
+    let (before, removed) = parse_backup(backup)?;
+    playlist_api::restore_at(session, id, &before, removed).await
+}
+
+fn parse_backup(backup: &str) -> Result<(Vec<String>, Vec<(usize, Item)>), Error> {
+    let backup: Backup = serde_json::from_str(backup)?;
+    let removed = backup
+        .items
+        .iter()
+        .map(|saved| Ok((saved.index, Item::parse_from_bytes(&unhex(&saved.item)?)?)))
+        .collect::<Result<_, Error>>()?;
+    Ok((backup.uris, removed))
 }
 
 fn is_track(uri: &str) -> bool {
@@ -166,6 +205,7 @@ fn findings(uris: &[String], tracks: &HashMap<String, Track>, listener: &Listene
                     })
                     .unwrap_or_default(),
                 reason,
+                item: String::new(),
             })
         })
         .collect()
@@ -218,7 +258,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn unhex(text: &str) -> Result<Vec<u8>, Error> {
-    let invalid = || Error::invalid_argument("invalid playlist revision");
+    let invalid = || Error::invalid_argument("invalid hex value");
     if text.is_empty() || text.len() % 2 != 0 || !text.bytes().all(|it| it.is_ascii_hexdigit()) {
         return Err(invalid());
     }
@@ -362,6 +402,23 @@ mod tests {
             ..Default::default()
         });
         assert!(scan_of(&uris, &[announced]).is_empty());
+    }
+
+    #[test]
+    fn a_backup_gives_back_the_whole_entry() {
+        let mut item = Item::new();
+        item.set_uri(uri("track", 1));
+        item.attributes.mut_or_insert_default().set_timestamp(42);
+        let json = serde_json::json!({
+            "revision": "00",
+            "uris": [item.uri()],
+            "items": [{"index": 0, "name": "x", "item": hex(&item.write_to_bytes().unwrap())}],
+        });
+        let (before, removed) = parse_backup(&json.to_string()).unwrap();
+        assert_eq!(before, [item.uri()]);
+        assert_eq!(removed, [(0, item)]);
+        assert!(parse_backup("{}").is_err());
+        assert!(parse_backup(r#"{"uris":[],"items":[{"index":0,"item":"zz"}]}"#).is_err());
     }
 
     #[test]

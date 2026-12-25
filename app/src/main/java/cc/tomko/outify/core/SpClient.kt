@@ -172,6 +172,11 @@ class SpClient @Inject constructor() {
     ): Boolean
 
     /**
+     * Puts the entries of a clean up backup back, only if nothing else changed since.
+     */
+    external fun restorePlaylistPositions(playlistId: String, backup: String): Boolean
+
+    /**
      * Creates new playlist.
      * Uses playback login.
      * For it to be collaborative, public has to be false

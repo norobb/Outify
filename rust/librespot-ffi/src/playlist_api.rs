@@ -237,6 +237,63 @@ fn remove(index: usize) -> Op {
     op
 }
 
+/// Undo a `remove_at`: insert `removed` at its old positions, but only if the playlist still
+/// is exactly `before` without those entries.
+pub async fn restore_at(
+    session: &Session,
+    id: &str,
+    before: &[String],
+    removed: Vec<(usize, Item)>,
+) -> Result<(), Error> {
+    let path = format!("/playlist/v2/playlist/{}", playlist_id(id)?);
+    let expected = collection_session::identity(session)?;
+    let content = snapshot(session, &expected, &path).await?;
+    let ops = restores_at(&content, before, removed)?;
+    edit(session, &expected, &path, &content, ops).await
+}
+
+/// No ops if the entries are all there (never removed, or already restored).
+fn restores_at(
+    content: &SelectedListContent,
+    before: &[String],
+    mut removed: Vec<(usize, Item)>,
+) -> Result<Vec<Op>, Error> {
+    removed.sort_by_key(|(index, _)| *index);
+    let mut positions = HashSet::new();
+    if !removed.iter().all(|(index, item)| {
+        positions.insert(*index) && before.get(*index).is_some_and(|uri| uri == item.uri())
+    }) {
+        return Err(Error::invalid_argument("backup does not match its playlist"));
+    }
+    let current: Vec<&str> = content.contents.items.iter().map(|item| item.uri()).collect();
+    if current == *before {
+        return Ok(vec![]);
+    }
+    let remaining = before
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !positions.contains(index))
+        .map(|(_, uri)| uri.as_str());
+    if !current.iter().copied().eq(remaining) {
+        return Err(Error::failed_precondition(
+            "playlist changed since the removal",
+        ));
+    }
+    // Ascending: each insert finds everything before it already in place.
+    Ok(removed
+        .into_iter()
+        .map(|(index, item)| {
+            let mut add = Add::new();
+            add.set_from_index(index as i32);
+            add.items.push(item);
+            let mut op = Op::new();
+            op.set_kind(Kind::ADD);
+            op.add = MessageField::some(add);
+            op
+        })
+        .collect())
+}
+
 /// Remove every requested occurrence, backwards so duplicate URIs keep correct indices.
 fn removals(content: &SelectedListContent, wanted: &HashSet<String>) -> Vec<Op> {
     content
@@ -578,6 +635,32 @@ mod tests {
         assert!(removals_at(&content, b"revision", &[]).unwrap().is_empty());
         assert!(removals_at(&content, b"newer", &[1]).is_err());
         assert!(removals_at(&content, b"revision", &[3]).is_err());
+    }
+
+    #[test]
+    fn restoring_rebuilds_the_exact_order_and_refuses_a_changed_playlist() {
+        let before: Vec<_> = [1, 2, 1, 3, 4].map(|it| uri("track", it)).into();
+        // Given out of order on purpose.
+        let removed = || vec![(4, item(&before[4])), (0, item(&before[0])), (2, item(&before[2]))];
+        let after = [before[1].clone(), before[3].clone()];
+
+        let ops = restores_at(&page(0, 2, b"r", &after), &before, removed()).unwrap();
+        let mut list = after.to_vec();
+        for op in &ops {
+            list.insert(op.add.from_index() as usize, op.add.items[0].uri().to_owned());
+        }
+        assert_eq!(list, before);
+
+        let restored = page(0, 5, b"r", &before);
+        assert!(restores_at(&restored, &before, removed()).unwrap().is_empty());
+        for changed in [vec![after[1].clone(), after[0].clone()], vec![after[0].clone()]] {
+            let content = page(0, changed.len() as i32, b"r", &changed);
+            assert!(restores_at(&content, &before, removed()).is_err());
+        }
+        let content = page(0, 2, b"r", &after);
+        for bad in [(9, item(&before[0])), (1, item(&before[0]))] {
+            assert!(restores_at(&content, &before, vec![bad]).is_err());
+        }
     }
 
     #[test]
