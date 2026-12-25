@@ -3,6 +3,7 @@ package cc.tomko.outify.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cc.tomko.outify.BuildConfig
+import cc.tomko.outify.update.UpdateLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,7 +69,7 @@ object UpdateChecker {
             val tag = json.getString("tag_name")
             val url = json.optString("html_url").ifBlank { FALLBACK_PAGE }
 
-            return if (isNewer(tag, currentVersion)) {
+            return if (UpdateLogic.isNewer(tag, currentVersion)) {
                 UpdateState.Available(version = tag.removePrefix("v").removePrefix("V"), url = url)
             } else {
                 UpdateState.UpToDate
@@ -77,24 +78,4 @@ object UpdateChecker {
             connection.disconnect()
         }
     }
-
-    /** Compares dotted numeric versions, ignoring a leading "v" and any "-suffix" / "+build". */
-    internal fun isNewer(latest: String, current: String): Boolean {
-        val a = parse(latest)
-        val b = parse(current)
-        for (i in 0 until maxOf(a.size, b.size)) {
-            val x = a.getOrElse(i) { 0 }
-            val y = b.getOrElse(i) { 0 }
-            if (x != y) return x > y
-        }
-        return false
-    }
-
-    private fun parse(version: String): List<Int> =
-        version.trim()
-            .removePrefix("v").removePrefix("V")
-            .substringBefore('-')
-            .substringBefore('+')
-            .split('.')
-            .map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
 }

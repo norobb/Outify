@@ -16,16 +16,16 @@ data class GhRelease(
 
 /** The decisions of the updater, free of Android so they can be tested. */
 internal object UpdateLogic {
-    private val version = Regex("""^v?(\d+)\.(\d+)\.(\d+)""")
+    private val version = Regex("""^v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?""")
 
     private fun parse(text: String) =
-        version.find(text)?.destructured?.toList()?.map { it.toInt() }
+        version.find(text)?.destructured?.toList()?.map { it.toIntOrNull() ?: 0 }
 
-    /** Tags look like "2.4.0-norobb"; only the leading x.y.z counts. */
+    /** Tags look like "2.4.7.1-norobb"; a missing build number (the 4th part) counts as 0. */
     fun isNewer(tag: String, current: String): Boolean {
         val a = parse(tag) ?: return false
         val b = parse(current) ?: return false
-        for (i in 0..2) if (a[i] != b[i]) return a[i] > b[i]
+        for (i in a.indices) if (a[i] != b[i]) return a[i] > b[i]
         return false
     }
 

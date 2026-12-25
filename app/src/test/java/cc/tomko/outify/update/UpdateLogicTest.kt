@@ -8,12 +8,17 @@ import org.junit.Test
 
 class UpdateLogicTest {
     @Test
-    fun comparesTheLeadingVersionOnly() {
+    fun comparesTheVersionIncludingTheBuildNumber() {
         assertTrue(UpdateLogic.isNewer("2.4.0-norobb", "2.3.3"))
         assertTrue(UpdateLogic.isNewer("v2.3.10", "2.3.9"))
         assertFalse(UpdateLogic.isNewer("2.3.3-norobb", "2.3.3"))
         assertFalse(UpdateLogic.isNewer("2.3.2-norobb", "2.3.3"))
         assertFalse(UpdateLogic.isNewer("nightly", "2.3.3"))
+        assertTrue(UpdateLogic.isNewer("2.4.7.1-norobb", "2.4.7"))
+        assertTrue(UpdateLogic.isNewer("2.4.7.10-norobb", "2.4.7.9"))
+        assertTrue(UpdateLogic.isNewer("2.4.8-norobb", "2.4.7.1"))
+        assertFalse(UpdateLogic.isNewer("2.4.7-norobb", "2.4.7.1"))
+        assertFalse(UpdateLogic.isNewer("2.4.7.1-norobb", "2.4.7.1"))
     }
 
     @Test
