@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cc.tomko.outify.core.connect.ConnectCommand
 import cc.tomko.outify.core.connect.ConnectTarget
 import cc.tomko.outify.core.connect.NativeConnectDevicesClient
+import cc.tomko.outify.core.connect.SpotifyWebDevices
 import cc.tomko.outify.core.jam.JamClient
 import cc.tomko.outify.core.model.Device
 import cc.tomko.outify.core.spirc.SpircWrapper
@@ -28,9 +29,13 @@ class PlaybackDevicesViewModel @Inject constructor(
     private val spircWrapper: SpircWrapper,
     sessions: CollectionSessionState,
     jamClient: JamClient,
+    private val webDevices: SpotifyWebDevices,
 ) : ViewModel() {
     private val deviceControls =
-        PlaybackDeviceControls(deviceClient, sessions, spircWrapper.isUsableFlow, viewModelScope)
+        PlaybackDeviceControls(deviceClient, sessions, spircWrapper.isUsableFlow, viewModelScope, webDevices)
+    val webAvailable = webDevices.configured
+    val webLinked = webDevices.linked
+    fun linkWebDevices() = webDevices.startLogin()
     val deviceState = deviceControls.state
     val playback = spircWrapper.connectPlayback.snapshot
     val controlError = spircWrapper.connectPlayback.error

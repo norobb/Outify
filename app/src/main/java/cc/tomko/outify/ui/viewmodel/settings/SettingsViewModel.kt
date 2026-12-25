@@ -9,6 +9,7 @@ import cc.tomko.outify.core.AuthCallbackServerManager
 import cc.tomko.outify.core.AuthManager
 import cc.tomko.outify.core.AuthStateEventBus
 import cc.tomko.outify.core.SpClient
+import cc.tomko.outify.core.connect.SpotifyWebDevices
 import cc.tomko.outify.core.spirc.SpircController
 import cc.tomko.outify.data.metadata.NativeErrorHandler
 import cc.tomko.outify.data.repository.CollectionSyncCoordinator
@@ -37,6 +38,7 @@ class SettingsViewModel @Inject constructor(
     private val spircController: SpircController,
     private val collectionSync: CollectionSyncCoordinator,
     private val likedRepository: LikedRepository,
+    private val webDevices: SpotifyWebDevices,
 ) : ViewModel() {
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
@@ -89,6 +91,7 @@ class SettingsViewModel @Inject constructor(
     fun logoutPlayback() {
         collectionSync.pause()
         authManager.logout()
+        webDevices.unlink()
         _isLoggedIn.value = false
         viewModelScope.launch {
             likedRepository.forgetCollectionOwner()

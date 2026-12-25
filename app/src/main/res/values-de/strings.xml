@@ -250,4 +250,8 @@
     <string name="toast_removed_from_playlist">Aus %1$s entfernt</string>
     <string name="toast_playlist_failed">%1$s konnte nicht geändert werden</string>
     <string name="debug_share_logs">Protokolle teilen</string>
+    <string name="queue_clear">Warteschlange leeren</string>
+    <string name="queue_clear_message">Entfernt alle kommenden Titel. Der aktuelle Titel läuft weiter.</string>
+    <string name="connect_not_allowed">Das abspielende Gerät erlaubt diese Änderung gerade nicht.</string>
+    <string name="devices_link_web">Alexa und weitere Geräte verbinden</string>
 </resources>

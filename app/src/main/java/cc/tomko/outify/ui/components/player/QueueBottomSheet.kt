@@ -1,5 +1,8 @@
 package cc.tomko.outify.ui.components.player
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateDpAsState
@@ -119,6 +122,7 @@ fun SharedTransitionScope.QueueBottomSheet(
 
     var showSwitcher by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
+    var showClearDialog by remember { mutableStateOf(false) }
 
     var localTracks by remember { mutableStateOf(queueState.tracks) }
     var isDragging by remember { mutableStateOf(false) }
@@ -294,6 +298,16 @@ fun SharedTransitionScope.QueueBottomSheet(
                                 isShuffling -> MaterialTheme.colorScheme.primary
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { showClearDialog = true },
+                        enabled = queueState.tracks.size > queueState.currentIndex + 1,
+                    ) {
+                        Icon(
+                            Icons.Default.ClearAll,
+                            contentDescription = stringResource(R.string.queue_clear),
                         )
                     }
 
@@ -665,6 +679,25 @@ fun SharedTransitionScope.QueueBottomSheet(
             viewModel = multiQueueViewModel,
             currentAudio = currentTrack,
             onDismiss = { showSwitcher = false },
+        )
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text(stringResource(R.string.queue_clear)) },
+            text = { Text(stringResource(R.string.queue_clear_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearDialog = false
+                    viewModel.clearQueue()
+                }) { Text(stringResource(R.string.queue_clear)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
         )
     }
 

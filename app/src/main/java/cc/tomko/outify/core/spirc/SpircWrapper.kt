@@ -148,7 +148,9 @@ class SpircWrapper @Inject constructor(
             connectPlayback.error.collect { error ->
                 if (error != null) android.widget.Toast.makeText(
                     context,
-                    error,
+                    // Native errors read "Permission denied { ... }": the device or Spotify refuses.
+                    if (error.startsWith("Permission denied")) context.getString(cc.tomko.outify.R.string.connect_not_allowed)
+                    else error,
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }

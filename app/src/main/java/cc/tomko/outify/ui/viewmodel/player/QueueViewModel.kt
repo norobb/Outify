@@ -332,6 +332,34 @@ class QueueViewModel @Inject constructor(
         }
     }
 
+    /** Removes everything after the song playing now; the reload brings it back if refused. */
+    fun clearQueue() {
+        val playing = playbackStateHolder.state.value.currentAudio?.uri ?: return
+        previousLoadJob?.cancel()
+        nextLoadJob?.cancel()
+        allNextUris = emptyList()
+        _queueState.update {
+            val tracks = it.tracks.take(it.currentIndex + 1)
+            it.copy(
+                tracks = tracks,
+                totalSize = allPreviousUris.size + 1,
+                loadedRange = it.loadedRange.first until (it.loadedRange.first + tracks.size),
+            )
+        }
+        savedQueueRepository.debouncedSaveQueue(
+            SavedQueue(
+                id = "current",
+                name = "Current Queue",
+                trackUris = allPreviousUris.map { it.uri } + playing,
+                currentIndex = allPreviousUris.size,
+            )
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            spirc.setQueue(emptyArray(), playing)
+            edits.update { it + 1 }
+        }
+    }
+
     private suspend fun loadPreviousUris(): List<QueueTrackDto> = withContext(Dispatchers.IO) {
         try {
             spirc.previousTracks()

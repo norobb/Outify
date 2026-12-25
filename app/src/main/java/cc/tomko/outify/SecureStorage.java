@@ -32,7 +32,8 @@ public final class SecureStorage {
         REFRESH_TOKEN("refresh_token"),
         ACCESS_TOKEN_EXPIRATION("access_token_expiration"),
         LISTENBRAINZ_TOKEN("listenbrainz_token"),
-        LISTENBRAINZ_USER("listenbrainz_user");
+        LISTENBRAINZ_USER("listenbrainz_user"),
+        WEB_REFRESH_TOKEN("web_refresh_token");
 
         private final String internalName;
 

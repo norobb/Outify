@@ -1004,4 +1004,8 @@
         <item quantity="one">Removed %1$d item</item>
         <item quantity="other">Removed %1$d items</item>
     </plurals>
+    <string name="queue_clear">Clear queue</string>
+    <string name="queue_clear_message">Removes all upcoming songs. The current song keeps playing.</string>
+    <string name="connect_not_allowed">The playing device does not allow this change right now.</string>
+    <string name="devices_link_web">Connect Alexa and other devices</string>
 </resources>

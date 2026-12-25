@@ -1,6 +1,7 @@
 package cc.tomko.outify.ui.viewmodel.bottomsheet
 
 import cc.tomko.outify.core.connect.ConnectDevicesClient
+import cc.tomko.outify.core.connect.WebDevicesClient
 import cc.tomko.outify.core.model.Device
 import cc.tomko.outify.core.model.DevicesResponse
 import cc.tomko.outify.data.repository.CollectionSession
@@ -67,6 +68,28 @@ class PlaybackDeviceControlsTest {
     }
 
     private fun TestScope.fixture(ready: Boolean = true) = Fixture(this, ready)
+
+    @Test
+    fun `web-only devices are added once and take the web transfer`() = runTest {
+        val web = object : WebDevicesClient {
+            val transfers = mutableListOf<String>()
+            override val linked = MutableStateFlow(true)
+            override suspend fun devices() = listOf(device("local"), device("speaker"), device("alexa"))
+            override suspend fun transfer(deviceId: String) {
+                transfers += deviceId
+            }
+        }
+        val f = fixture(ready = false)
+        val controls = PlaybackDeviceControls(f.client, f.sessions, f.available, backgroundScope, web)
+        backgroundScope.launch { controls.observe() }
+        f.available.value = true
+        advanceTimeBy(2_100)
+        assertEquals(listOf("local", "remote", "speaker", "alexa"), controls.state.value.devices.map { it.id })
+        controls.select(controls.state.value.devices.last(), controls.state.value.lease)
+        runCurrent()
+        assertEquals(listOf("alexa"), web.transfers)
+        assertTrue(f.client.transfers.isEmpty())
+    }
 
     @Test
     fun `discovery reads the existing roster without taking playback`() = runTest {

@@ -43,6 +43,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -90,6 +91,7 @@ fun PlaybackDevicesBottomSheet(
     val devices = deviceState.devices
     val playback by viewModel.playback.collectAsState()
     val controlError by viewModel.controlError.collectAsState()
+    val webLinked by viewModel.webLinked.collectAsState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -234,6 +236,14 @@ fun PlaybackDevicesBottomSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                        }
+                    }
+                }
+
+                if (viewModel.webAvailable && !webLinked) {
+                    item(key = "link-web-devices") {
+                        TextButton(onClick = viewModel::linkWebDevices) {
+                            Text(stringResource(R.string.devices_link_web))
                         }
                     }
                 }

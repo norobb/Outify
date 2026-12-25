@@ -1,11 +1,13 @@
 package cc.tomko.outify.ui.viewmodel.bottomsheet
 
 import cc.tomko.outify.core.connect.ConnectDevicesClient
+import cc.tomko.outify.core.connect.WebDevicesClient
 import cc.tomko.outify.core.model.Device
 import cc.tomko.outify.data.repository.CollectionLease
 import cc.tomko.outify.data.repository.CollectionSessionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -41,16 +43,20 @@ internal class PlaybackDeviceControls(
     private val sessions: CollectionSessionState,
     private val available: StateFlow<Boolean>,
     private val scope: CoroutineScope,
+    private val web: WebDevicesClient? = null,
 ) {
     private val _state = MutableStateFlow(PlaybackDeviceState())
     val state = _state.asStateFlow()
     private val refreshLock = Mutex()
+    private var webDevices = emptyList<Device>()
+    private var webOnly = emptySet<String?>()
 
     /** Runs only while the device sheet is composed. Native Dealer updates maintain the cache. */
     suspend fun observe() {
         combine(sessions.current, available) { lease, ready -> lease.takeIf { ready } }
             .onEach { lease ->
                 // Clear before collectLatest waits for a cancelled blocking JNI call to return.
+                webDevices = emptyList()
                 _state.value = PlaybackDeviceState(
                     lease = lease,
                     available = lease != null,
@@ -59,11 +65,28 @@ internal class PlaybackDeviceControls(
             }
             .collectLatest { lease ->
                 if (lease == null) return@collectLatest
-                while (currentCoroutineContext().isActive) {
-                    refresh(showLoading = _state.value.devices.isEmpty())
-                    delay(2_000)
+                coroutineScope {
+                    if (web != null) launch { observeWeb(web) }
+                    while (currentCoroutineContext().isActive) {
+                        refresh(showLoading = _state.value.devices.isEmpty())
+                        delay(2_000)
+                    }
                 }
             }
+    }
+
+    private suspend fun observeWeb(web: WebDevicesClient): Unit = web.linked.collectLatest { linked ->
+        if (!linked) webDevices = emptyList()
+        while (linked) {
+            try {
+                webDevices = web.devices()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                // The extra list is optional: keep the last one and leave the roster alone.
+            }
+            delay(15_000)
+        }
     }
 
     private fun current(lease: CollectionLease) =
@@ -85,9 +108,13 @@ internal class PlaybackDeviceControls(
             val devices = if (soloist == null) response.devices
             else response.devices.filter { it.id != response.localDeviceId }
                 .map { if (it.id == soloist) it.copy(type = "Smartphone") else it }
+            // The roster wins; the Web API only adds what the roster does not have.
+            val known = response.devices.map { it.id }.toSet() + response.localDeviceId + soloist
+            val extra = webDevices.filter { it.id != null && it.id !in known }
+            webOnly = extra.map { it.id }.toSet()
             _state.update {
                 it.copy(
-                    devices = devices,
+                    devices = devices + extra,
                     localDeviceId = soloist ?: response.localDeviceId,
                     activeDeviceId = response.activeDeviceId,
                     isPlaying = response.isPlaying,
@@ -129,7 +156,8 @@ internal class PlaybackDeviceControls(
         if (target.isRestricted || target.isActive) return
         _state.update { it.copy(transferringDeviceId = deviceId, transferError = null) }
         try {
-            client.transfer(deviceId, lease.session)
+            if (web != null && deviceId in webOnly) web.transfer(deviceId)
+            else client.transfer(deviceId, lease.session)
             currentCoroutineContext().ensureActive()
             if (!current(lease)) return
             // HTTP acceptance is not playback ownership. Only a cluster snapshot can select a row.

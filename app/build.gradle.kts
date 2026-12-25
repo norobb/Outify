@@ -50,11 +50,6 @@ extensions.configure<ApplicationExtension>("android") {
             "SPOTIFY_CLIENT_ID",
             "\"${keystoreProps.getProperty("spotify.playback.clientId", "")}\""
         )
-        buildConfigField(
-            "String",
-            "SPOTIFY_CLIENT_SECRET",
-            "\"${keystoreProps.getProperty("spotify.playback.clientSecret", "")}\""
-        )
     }
 
     signingConfigs {
