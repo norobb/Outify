@@ -27,6 +27,7 @@ ksp {
 val majorVersion = 2
 val minorVersion = 4
 val patchVersion = 7
+val hotfixVersion = 1
 
 extensions.configure<ApplicationExtension>("android") {
     compileSdk = 37
@@ -41,8 +42,8 @@ extensions.configure<ApplicationExtension>("android") {
         minSdk = 26
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = majorVersion * 10_000 + minorVersion * 100 + patchVersion
-        versionName = "$majorVersion.$minorVersion.$patchVersion"
+        versionCode = (majorVersion * 10_000 + minorVersion * 100 + patchVersion) * 10 + hotfixVersion
+        versionName = "$majorVersion.$minorVersion.$patchVersion.$hotfixVersion"
 
         buildConfigField(
             "String",
