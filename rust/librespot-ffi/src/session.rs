@@ -27,30 +27,8 @@ pub fn init_session_container() {
     USERNAME.get_or_init(|| Mutex::new(None));
 }
 
-// Initializes the session work further usage
-pub async fn initialize_session() -> Result<(), librespot_core::Error> {
-    let container = SESSION.get().ok_or_else(|| {
-        error!("session container not initialized, call libInit first");
-        librespot_core::Error::internal("session container not initialized")
-    })?;
-
-    {
-        let guard = container.read().unwrap();
-        if guard.is_some() {
-            warn!("session container already has a session");
-        }
-    }
-
-    let rt = match TOKIO_RUNTIME.get() {
-        Some(r) => r,
-        None => {
-            warn!("tokio runtime not available for session init");
-            return Err(librespot_core::Error::internal(
-                "tokio runtime not available",
-            ));
-        }
-    };
-
+/// The credential and audio cache, also used by OAuth, which runs without a session.
+pub fn new_cache() -> Result<Cache, librespot_core::Error> {
     // Geting session cache dir
     let os_cache_dir = match CACHE_DIR.get() {
         Some(dir) => dir.to_path_buf(),
@@ -76,6 +54,34 @@ pub async fn initialize_session() -> Result<(), librespot_core::Error> {
         }
     };
     trace!("cache initialized");
+    Ok(cache)
+}
+
+// Initializes the session work further usage
+pub async fn initialize_session() -> Result<(), librespot_core::Error> {
+    let container = SESSION.get().ok_or_else(|| {
+        error!("session container not initialized, call libInit first");
+        librespot_core::Error::internal("session container not initialized")
+    })?;
+
+    {
+        let guard = container.read().unwrap();
+        if guard.is_some() {
+            warn!("session container already has a session");
+        }
+    }
+
+    let rt = match TOKIO_RUNTIME.get() {
+        Some(r) => r,
+        None => {
+            warn!("tokio runtime not available for session init");
+            return Err(librespot_core::Error::internal(
+                "tokio runtime not available",
+            ));
+        }
+    };
+
+    let cache = new_cache()?;
 
     let handle = rt.handle().clone();
     let session_config = SessionConfig {
