@@ -181,7 +181,7 @@ class PlaybackStateHolder @Inject constructor() {
     var onOfflineDisplaced: (() -> Unit)? = null
 
     @Volatile
-    private var offlineSince = 0L
+    internal var offlineSince = 0L
 
     /**
      * Offline playback had the player and Spotify is playing now (transfer to this
@@ -201,6 +201,7 @@ class PlaybackStateHolder @Inject constructor() {
     }
 
     fun connectUnavailable() {
+        connectWasPlaying = null
         if (offlineActive) return
         _state.update { PlaybackState() }
         _position.value = Duration.ZERO
@@ -208,11 +209,16 @@ class PlaybackStateHolder @Inject constructor() {
 
     // Spotify's "playing" can be stale when offline playback starts (the pause is
     // still under way); only a switch to playing counts as Spotify taking over.
+    // null: nothing seen since Connect was last lost, so another device that was
+    // already playing does not count as having started.
     @Volatile
-    private var connectWasPlaying = false
+    private var connectWasPlaying: Boolean? = null
 
     fun applyConnectPlayback(snapshot: ConnectPlayback) {
-        val started = snapshot.playing && !connectWasPlaying
+        val fromThisPhone = snapshot.isLocal ||
+            cc.tomko.outify.soloist.SoloistManager.isSoloistDevice(snapshot.target.deviceId)
+        val started = snapshot.playing &&
+            (connectWasPlaying == false || connectWasPlaying == null && fromThisPhone)
         connectWasPlaying = snapshot.playing
         if (offlineActive && !displacedBy(started)) return
         val previousUri = _state.value.currentAudio?.uri
