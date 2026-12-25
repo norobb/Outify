@@ -1,4 +1,4 @@
-use librespot_core::{Error, Session};
+use librespot_core::{Error, cache::Cache, config::KEYMASTER_CLIENT_ID};
 use librespot_oauth::{OAuthClient, OAuthClientBuilder, OAuthToken};
 use oauth2::{AuthorizationCode, PkceCodeVerifier, url::Url};
 use once_cell::sync::OnceCell;
@@ -38,16 +38,16 @@ pub static OAUTH_SESSION: OnceCell<Mutex<OAuthSession>> = OnceCell::new();
 
 pub struct OAuthSession {
     client: OAuthClient,
-    pub(crate) session: Session,
+    pub(crate) cache: Cache,
     pub pkce_verifier: Option<PkceCodeVerifier>,
     pub auth_url: Url,
 }
 
 impl OAuthSession {
-    pub fn new(session: &Session, redirect_uri: &str, scopes: &[&str]) -> Result<Self, Error> {
-        let client_id = session.client_id();
+    pub fn new(cache: Cache, redirect_uri: &str, scopes: &[&str]) -> Result<Self, Error> {
+        let client_id = KEYMASTER_CLIENT_ID;
         debug!("creating oauth session with client_id: {client_id}, redirect_uri: {redirect_uri}");
-        let client = OAuthClientBuilder::new(client_id.as_str(), redirect_uri, scopes.to_vec())
+        let client = OAuthClientBuilder::new(client_id, redirect_uri, scopes.to_vec())
             .build()
             .map_err(|e| Error::internal(format!("Unable to build OAuth client: {e}")))?;
         let (auth_url, pkce_verifier) = client.set_auth_url();
@@ -55,7 +55,7 @@ impl OAuthSession {
 
         Ok(Self {
             client,
-            session: session.clone(),
+            cache,
             pkce_verifier: Some(pkce_verifier),
             auth_url,
         })
@@ -89,14 +89,11 @@ impl OAuthSession {
     }
 }
 
-pub fn setup_oauth_session(session: &Session) -> Option<&'static Mutex<OAuthSession>> {
+/// Starts a new login attempt: a PKCE verifier is single use, so every attempt
+/// replaces the stored session. Needs no live Spotify session.
+pub async fn setup_oauth_session(cache: Cache) -> Option<&'static Mutex<OAuthSession>> {
     debug!("setting up oauth session");
-    if let Some(existing) = OAUTH_SESSION.get() {
-        debug!("oauth session already initialized");
-        return Some(existing);
-    }
-
-    let osession = match OAuthSession::new(&session, &SPOTIFY_CALLBACK_URI, OAUTH_SCOPES) {
+    let osession = match OAuthSession::new(cache, SPOTIFY_CALLBACK_URI, OAUTH_SCOPES) {
         Ok(s) => s,
         Err(e) => {
             error!("oauth session setup failed: {e}");
@@ -104,12 +101,12 @@ pub fn setup_oauth_session(session: &Session) -> Option<&'static Mutex<OAuthSess
         }
     };
 
-    match OAUTH_SESSION.set(Mutex::new(osession)) {
-        Ok(_) => debug!("oauth session stored in global"),
-        Err(_) => warn!("oauth session already set by another thread"),
+    let mut osession = Some(osession);
+    let mutex = OAUTH_SESSION.get_or_init(|| Mutex::new(osession.take().expect("unused")));
+    if let Some(osession) = osession {
+        *mutex.lock().await = osession;
     }
-
-    OAUTH_SESSION.get()
+    Some(mutex)
 }
 
 #[cfg(test)]
@@ -140,5 +137,20 @@ mod tests {
     #[test]
     fn test_oauth_scopes_count() {
         assert_eq!(OAUTH_SCOPES.len(), 26);
+    }
+
+    #[tokio::test]
+    async fn every_login_attempt_gets_a_new_verifier_without_a_live_session() {
+        let cache = || Cache::new(None::<&str>, None, None, None).unwrap();
+        let first = setup_oauth_session(cache()).await.unwrap();
+        let first_url = {
+            let mut guard = first.lock().await;
+            // A token exchange consumes it, also when the network drops mid-way.
+            guard.pkce_verifier.take();
+            guard.auth_url().clone()
+        };
+        let second = setup_oauth_session(cache()).await.unwrap().lock().await;
+        assert!(second.pkce_verifier.is_some());
+        assert_ne!(*second.auth_url(), first_url);
     }
 }

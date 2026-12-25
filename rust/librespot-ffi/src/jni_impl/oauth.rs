@@ -8,8 +8,6 @@ use jni::{
 use librespot_core::authentication::Credentials;
 use oauth2::url::Url;
 
-use crate::session::with_session;
-
 // Checks for cached credentials. Does NOT use Session
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_cc_tomko_outify_core_AuthManager_hasCachedCredentials(
@@ -35,20 +33,14 @@ pub extern "system" fn Java_cc_tomko_outify_core_AuthManager_getAuthorizationURL
 ) -> jstring {
     let rt = crate::network_rt();
 
-    let auth_url_opt: Option<Url> = match with_session(|session| {
-        rt.block_on(async move {
-            match crate::oauth::setup_oauth_session(&session) {
-                Some(mutex) => {
-                    let guard = mutex.lock().await;
-                    Some(guard.auth_url().clone())
-                }
-                None => None,
-            }
-        })
-    }) {
-        Ok(val) => val,
+    let auth_url_opt: Option<Url> = match crate::session::new_cache() {
+        Ok(cache) => rt.block_on(async move {
+            let mutex = crate::oauth::setup_oauth_session(cache).await?;
+            let guard = mutex.lock().await;
+            Some(guard.auth_url().clone())
+        }),
         Err(e) => {
-            error!("with_session failed for get_authorization_url: {e}");
+            error!("cache setup failed for get_authorization_url: {e}");
             None
         }
     };
@@ -109,12 +101,8 @@ pub extern "system" fn Java_cc_tomko_outify_core_AuthManager_handleOAuthCode(
 
     if let Err(e) = rt.block_on(async {
         let guard = session_mutex.lock().await;
-        if let Some(cache) = guard.session.cache() {
-            let cred = Credentials::with_access_token(&token.access_token);
-            cache.save_credentials(&cred);
-        } else {
-            warn!("session has no cache for credential persistence");
-        }
+        let cred = Credentials::with_access_token(&token.access_token);
+        guard.cache.save_credentials(&cred);
         Ok::<(), ()>(())
     }) {
         warn!("credential save to cache failed: {e:?}");
