@@ -80,7 +80,9 @@ class ConnectPlaybackMonitor @Inject constructor(
                             }
                             currentCoroutineContext().ensureActive()
                             if (!ready.value || readEpoch != epoch.get() || sessions.current.value != lease
-                                || next.target.session != lease.session || next.target.deviceId.isBlank()
+                                || next.target.session != lease.session
+                                // No device has playback: a sample too, or nothing could be started here.
+                                || next.target.deviceId.isBlank() && soloistPlaysOn()
                             ) {
                                 lose()
                             } else {
@@ -141,12 +143,15 @@ class ConnectPlaybackMonitor @Inject constructor(
      * Soloist is its own process and plays on: keep the player while it has playback.
      */
     private fun lose() {
-        val device = snapshot.value?.target?.deviceId
-        val soloist = SoloistManager.state.value
-        if (SoloistManager.drivesLocally(device) && soloist.running && soloist.active) {
+        if (soloistPlaysOn()) {
             if (!held) SoloistManager.command("get_state")
             held = true
         } else clear()
+    }
+
+    private fun soloistPlaysOn(): Boolean {
+        val soloist = SoloistManager.state.value
+        return SoloistManager.drivesLocally(snapshot.value?.target?.deviceId) && soloist.running && soloist.active
     }
 
     fun clear() {

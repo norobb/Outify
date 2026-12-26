@@ -69,4 +69,12 @@ class RemoteControlTest {
         assertNull(remoteKeyVolume(speaker.copy(volume = null), soloist))
         assertNull(remoteKeyVolume(speaker.copy(allowed = emptyList()), soloist))
     }
+
+    @Test
+    fun aSongStartsHereWhenNoDeviceHasPlaybackButNotBeforeSpotifySaidSo() {
+        val play = ConnectPlay("spotify:album:a")
+        val nobody = speaker.copy(target = speaker.target.copy(deviceId = ""), uri = "", playing = false)
+        assertEquals(PlaybackRoute.Local, playbackLoadRoute(nobody, play))
+        assertEquals(PlaybackRoute.Unavailable, playbackLoadRoute(null, play))
+    }
 }

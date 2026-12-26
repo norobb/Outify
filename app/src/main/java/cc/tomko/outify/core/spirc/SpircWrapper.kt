@@ -37,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -339,6 +340,15 @@ class SpircWrapper @Inject constructor(
     suspend fun awaitUsable(timeoutMs: Long = 30_000): Boolean =
         offline.isOfflineNetwork || withTimeoutOrNull(timeoutMs) { isUsableFlow.first { it } } != null
 
+    /** Whether a load can be routed: Spotify has also said which device, if any, has playback. */
+    val isPlayable: Boolean get() = isUsable && connectPlayback.snapshot.value != null
+
+    /** Like [awaitUsable], until [isPlayable]: right after a start a load would still be refused. */
+    suspend fun awaitPlayable(timeoutMs: Long = 30_000): Boolean =
+        offline.isOfflineNetwork || withTimeoutOrNull(timeoutMs) {
+            isUsableFlow.combine(connectPlayback.snapshot) { usable, sample -> usable && sample != null }.first { it }
+        } != null
+
     /**
      * For entry points that may cold-start the process (voice, launcher shortcut): waits until
      * Spirc is ready instead of dropping the command, and never lets it crash the process.
@@ -346,7 +356,7 @@ class SpircWrapper @Inject constructor(
      */
     fun runWhenUsable(tag: String, block: suspend () -> Unit) {
         scope.launch(Dispatchers.IO) {
-            if (!awaitUsable()) Log.w(TAG, "$tag: Spirc not ready in time")
+            if (!awaitPlayable()) Log.w(TAG, "$tag: Spirc not ready in time")
             try {
                 block()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -447,7 +457,13 @@ class SpircWrapper @Inject constructor(
         } catch (e: IllegalStateException) {
             Log.d(TAG, "background service start not allowed, starting in foreground", e)
             intent.putExtra(PlaybackService.EXTRA_REQUIRE_FOREGROUND, true)
-            ContextCompat.startForegroundService(context, intent)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: IllegalStateException) {
+                // Refused in the background, e.g. long after the tap in the car, which keeps the
+                // service bound anyway: the load itself must not fail over it.
+                Log.w(TAG, "foreground service start not allowed", e)
+            }
         }
     }
 

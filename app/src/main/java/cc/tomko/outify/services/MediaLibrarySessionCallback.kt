@@ -272,7 +272,7 @@ class MediaLibrarySessionCallback @Inject constructor(
         spircController.restartIfFailed("media play")
         val target = if (request.searchQuery != null || request.extras != null && item.mediaId.isEmpty()) {
             // Voice command (Gemini / Assistant); empty query → shuffle liked songs.
-            spirc.awaitUsable()
+            spirc.awaitPlayable()
             val uri = withContext(Dispatchers.IO) { VoiceSearch.resolve(spClient, request.searchQuery, request.extras) }
             if (uri == null) {
                 withContext(Dispatchers.IO) { spirc.shuffleLoad(OutifyUri.Liked.toUriString()) }
@@ -282,9 +282,9 @@ class MediaLibrarySessionCallback @Inject constructor(
         } else item.mediaId.toTarget()
         val (context, track) = target ?: return
         withContext(Dispatchers.IO) {
-            val ready = spirc.isUsable
+            val ready = spirc.isPlayable
             // Refused while the session starts (unless downloaded): play it once it is there.
-            if (!spirc.load(context, track) && !ready && spirc.awaitUsable()) spirc.load(context, track)
+            if (!spirc.load(context, track) && !ready && spirc.awaitPlayable()) spirc.load(context, track)
         }
     }
 

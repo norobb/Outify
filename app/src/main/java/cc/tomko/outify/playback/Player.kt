@@ -534,6 +534,8 @@ class Player @Inject constructor(
             val allowed = spirc.connectPlayback.snapshot.value?.allowed.orEmpty()
             return Player.Commands.Builder()
                 .add(COMMAND_GET_CURRENT_MEDIA_ITEM).add(COMMAND_GET_METADATA)
+                // Without it Media3 silently drops a song picked in Android Auto while nothing plays here.
+                .add(COMMAND_SET_MEDIA_ITEM)
                 .apply {
                     if ("resume" in allowed || "pause" in allowed) add(COMMAND_PLAY_PAUSE)
                     if ("seek_to" in allowed) add(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
