@@ -257,7 +257,15 @@ class OfflinePlayback @Inject constructor(
     fun seekTo(positionMs: Long): Boolean = onPlayer { it.seekTo(positionMs) }
 
     fun setShuffle(enabled: Boolean): Boolean = onPlayer { exo ->
-        if (enabled) smartOrder(items.values.toList(), exo.currentMediaItemIndex)?.let(exo::setShuffleOrder)
+        if (enabled) {
+            // From the player: queue edits add songs twice or remove them, and the order must fit exactly.
+            val list = (0 until exo.mediaItemCount).map { items.getValue(exo.getMediaItemAt(it).mediaId) }
+            exo.setShuffleOrder(
+                smartOrder(list, exo.currentMediaItemIndex)
+                    // Not the straight order a queue edit has left behind.
+                    ?: androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(list.size)
+            )
+        }
         exo.shuffleModeEnabled = enabled
     }
 
@@ -277,6 +285,11 @@ class OfflinePlayback @Inject constructor(
         return withContext(Dispatchers.Main.immediate) {
             val exo = player ?: return@withContext false
             items = items + (item.uri to item)
+            if (exo.shuffleModeEnabled) {
+                // ExoPlayer would put it at a random place of the shuffle order.
+                setUpcoming(listOf(item.uri) + around(exo, next = true).take(UPCOMING_LIMIT).map { it.mediaId })
+                return@withContext true
+            }
             exo.addMediaItem(
                 (exo.currentMediaItemIndex + 1).coerceAtMost(exo.mediaItemCount),
                 MediaItem.Builder().setMediaId(item.uri).setUri(Uri.fromFile(item.file)).build()

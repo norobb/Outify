@@ -173,6 +173,9 @@ interface OfflineDao {
     @Query("DELETE FROM offline_collection_tracks WHERE collectionUri = :uri")
     suspend fun deleteCollectionTracks(uri: String)
 
+    @Query("DELETE FROM offline_collection_tracks")
+    suspend fun deleteAllCollectionTracks()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCollectionTracks(rows: List<OfflineCollectionTrackEntity>)
 

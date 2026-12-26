@@ -313,14 +313,16 @@ class OfflineManager @Inject constructor(
     suspend fun addCollection(collectionUri: String, name: String, coverUrl: String?) = withContext(Dispatchers.IO) {
         val uri = canonical(collectionUri)
         val kind = kindOf(uri)
+        if (kind == KIND_LIKED && dao.collection(uri) == null) prefs.edit().remove("liked_owner").apply()
         dao.upsertCollection(OfflineCollectionEntity(uri = uri, kind = kind, name = name, coverUrl = coverUrl))
         try {
             sync(uri)
+            if (dao.collectionTrackUris(uri).isEmpty()) throw DownloadException("no songs found")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Nothing known about it: do not leave an empty entry behind.
-            if (dao.playableTracks(uri).isEmpty()) dao.deleteCollection(uri)
+            if (dao.playableTracks(uri).isEmpty()) removeCollection(uri)
             throw e
         }
         coverUrl?.let { saveCover(it) }
@@ -338,10 +340,8 @@ class OfflineManager @Inject constructor(
 
     suspend fun removeAll() = withContext(Dispatchers.IO) {
         library.withLock {
-            dao.collections().forEach {
-                dao.deleteCollectionTracks(it.uri)
-                dao.deleteCollection(it.uri)
-            }
+            dao.deleteAllCollectionTracks()
+            dao.collections().forEach { dao.deleteCollection(it.uri) }
             removeOrphans()
             trackDir.deleteRecursively()
             coverDir.deleteRecursively()
@@ -364,6 +364,8 @@ class OfflineManager @Inject constructor(
     }
 
     private suspend fun store(uri: String, uris: List<String>) {
+        // Removed while it was being resolved.
+        if (dao.collection(uri) == null) return
         val known = dao.tracks(uris).associateBy { it.uri }
         val missing = uris.filter { it !in known }
         val tracks = missing.chunked(50).flatMap { chunk ->
@@ -408,9 +410,16 @@ class OfflineManager @Inject constructor(
         }
         KIND_ALBUM -> {
             val album = metadata.getAlbumMetadata(uri) ?: throw DownloadException("album not found")
+            // Its tracks could not be fetched; an empty list would delete the downloaded ones.
+            if (album.tracks.isEmpty()) throw DownloadException("album without tracks")
             album.tracks.map { if (it.startsWith("spotify:")) it else "spotify:track:$it" }
         }
         KIND_LIKED -> {
+            // After an account switch the likes are someone else's: keep what was downloaded.
+            val account = likedDao.getCollectionOwner()?.accountId
+            val owner = prefs.getString("liked_owner", null)
+            if (owner != null && owner != account) throw DownloadException("liked songs of another account")
+            if (owner == null && account != null) prefs.edit().putString("liked_owner", account).apply()
             val local = likedDao.getSnapshot().map { "spotify:track:${it.trackId.substringAfterLast(':')}" }
             local.ifEmpty { metadata.getLikedUris() }
         }

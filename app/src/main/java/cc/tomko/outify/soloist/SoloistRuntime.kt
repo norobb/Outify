@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Log
 import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /**
  * Where Spotify Soloist and its runtime live, and how it is started.
@@ -149,6 +151,24 @@ object SoloistRuntime {
             "--library-path", File(dir, "lib").path,
             "@BIN",
         )
+    }
+
+    /** Runs "setup-api-key", which reads [key] from stdin. Returns null, or the last line of its output on failure. */
+    fun setupKey(builder: ProcessBuilder, key: String): String? {
+        val setup = builder.start()
+        // readText() would block until EOF and defeat the timeout, so stdout is drained on its own thread.
+        var output = ""
+        val reader = thread(isDaemon = true, name = "soloist-setup-out") {
+            output = runCatching { setup.inputStream.bufferedReader().use { it.readText() } }.getOrDefault("")
+        }
+        val ok = try {
+            setup.outputStream.use { it.write((key + "\n").toByteArray()) }
+            setup.waitFor(20, TimeUnit.SECONDS) && setup.exitValue() == 0
+        } finally {
+            if (setup.isAlive) setup.destroyForcibly().waitFor()
+            reader.join(2_000)
+        }
+        return if (ok) null else output.lines().lastOrNull { it.isNotBlank() }.orEmpty()
     }
 
     fun environment(context: Context, dir: File, env: MutableMap<String, String>) {

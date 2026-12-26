@@ -135,8 +135,8 @@ class SoloistTrackDownloader(
             val enc = stream.encoder ?: throw DownloadException(explain(synchronized(log) { log.toList() }, code, exited))
             if (stream.formatChanged) throw DownloadException("audio format changed during the track")
             val gotMs = enc.durationMs
-            // Soloist may play a relinked version of slightly different length.
-            if (durationMs > 0 && gotMs < durationMs * 0.9 && gotMs < durationMs - 5_000) {
+            // Soloist may play a relinked version of slightly different length; one cut off by the timeout is not that.
+            if (durationMs > 0 && (!exited || gotMs < durationMs * 0.9) && gotMs < durationMs - 5_000) {
                 // Often Spotify pausing this stream for another one: worth another try later.
                 throw DownloadInterrupted(
                     "incomplete (${gotMs / 1000} of ${durationMs / 1000} s)" + if (!exited) ", timed out" else ""
@@ -271,12 +271,8 @@ class SoloistTrackDownloader(
         ).directory(home).redirectErrorStream(true)
         SoloistRuntime.environment(context, SoloistRuntime.home(context), builder.environment())
         builder.environment()["HOME"] = home.path
-        val setup = builder.start()
-        setup.outputStream.use { it.write((key + "\n").toByteArray()) }
-        val out = setup.inputStream.bufferedReader().readText()
-        if (!setup.waitFor(20, TimeUnit.SECONDS) || setup.exitValue() != 0) {
-            setup.destroyForcibly()
-            throw DownloadException("Soloist did not accept the API key: " + out.lines().lastOrNull { it.isNotBlank() }.orEmpty())
+        SoloistRuntime.setupKey(builder, key)?.let {
+            throw DownloadException("Soloist did not accept the API key: $it")
         }
     }
 
