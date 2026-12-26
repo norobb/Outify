@@ -1,6 +1,7 @@
 package cc.tomko.outify.ui.viewmodel
 
 import android.app.Application
+import android.util.Log
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Queue
 import androidx.compose.material.icons.filled.Radio
@@ -150,15 +151,11 @@ class MainViewModel @Inject constructor(
         )
     }
 
-    fun getRadioUri(track: Track): String? {
-        val jsonResult = spClient.getRadioForTrack(track.uri) ?: return null
-        val result: RadioResult = json.decodeFromString(jsonResult)
-
-        if (result.total == 0 || result.mediaItems.isEmpty()) {
-            return null
-        }
-
-        return result.mediaItems.first().uri
+    suspend fun getRadioUri(track: Track): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            spClient.getRadioForTrack(track.uri)?.let { json.decodeFromString<RadioResult>(it) }
+        }.onFailure { Log.w("MainViewModel", "radio failed", it) }.getOrNull()
+            ?.mediaItems?.firstOrNull()?.uri
     }
 
     fun addToPlaylist(track: Track) {

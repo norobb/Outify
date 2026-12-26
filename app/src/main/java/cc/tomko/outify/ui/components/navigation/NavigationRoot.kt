@@ -116,7 +116,7 @@ fun SharedTransitionScope.NavigationRoot(
             entry<Route.LibraryScreen>(metadata = navRank(3)) { RootPlaceholder() }
             entry<Route.SearchScreen>(metadata = navRank(2)) { RootPlaceholder() }
 
-            entry<Route.RecommendationsScreen> {
+            entry<Route.RecommendationsScreen>(metadata = EntryScopedViewModels) {
                 val viewModel = hiltViewModel<SearchViewModel>()
                 LaunchedEffect(Unit) {
                     val pending = PendingRecommendation

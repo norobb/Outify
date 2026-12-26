@@ -354,7 +354,7 @@ fun SharedTransitionScope.PlaylistScreen(
                             },
                             shape = MaterialShapes.Cookie9Sided.toShape()
                         ) {
-                            Icon(Icons.Rounded.Shuffle, null, Modifier.size(FloatingActionButtonDefaults.LargeIconSize))
+                            Icon(Icons.Rounded.Shuffle, stringResource(R.string.common_shuffle), Modifier.size(FloatingActionButtonDefaults.LargeIconSize))
                         }
                     },
                     actionButtonContent = {

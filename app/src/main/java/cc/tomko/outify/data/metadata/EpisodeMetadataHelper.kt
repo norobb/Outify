@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -38,8 +39,8 @@ class EpisodeMetadataHelper @Inject constructor(
 
         val cleanedIds = uris.map { it.removePrefix("spotify:episode:") }
 
-        return episodeDao
-            .observeEpisodesByIds(cleanedIds)
+        // SQLite takes at most 999 values per query before Android 12.
+        return combine(cleanedIds.chunked(500).map(episodeDao::observeEpisodesByIds)) { it.toList().flatten() }
             .map { entities ->
                 val byUri: Map<String, Episode> = entities
                     .associateBy { it.uri }

@@ -184,9 +184,11 @@ class LyricsViewModel @Inject constructor(
                 }
             }
 
-            lyricsCache[trackId] = _sourceStates.value.mapValues { (_, state) ->
+            val found = _sourceStates.value.mapValues { (_, state) ->
                 (state as? LyricsSourceState.Ready)?.lyrics
             }
+            // Nothing found may just be a timeout: ask again next time.
+            if (found.values.any { it != null }) lyricsCache[trackId] = found
         }
     }
 

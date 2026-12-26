@@ -275,7 +275,7 @@ fun SharedTransitionScope.ShowDetailScreen(
                                 }
                             },
                             text = { },
-                            icon = { Icon(Icons.Rounded.PlayArrow, null) },
+                            icon = { Icon(Icons.Rounded.PlayArrow, stringResource(R.string.common_play)) },
                             shape = MaterialShapes.Cookie9Sided.toShape()
                         )
                     },

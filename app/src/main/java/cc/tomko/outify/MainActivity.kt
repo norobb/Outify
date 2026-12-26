@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -110,6 +111,7 @@ import cc.tomko.outify.ui.components.player.PlayerSheetValue
 import cc.tomko.outify.ui.components.player.QueueBottomSheet
 import cc.tomko.outify.ui.components.player.rememberPlayerSheetState
 import cc.tomko.outify.ui.components.player.rememberQueueBottomSheetState
+import cc.tomko.outify.ui.notifications.InAppNotificationController
 import cc.tomko.outify.ui.notifications.InAppNotificationHost
 import cc.tomko.outify.ui.screens.OnboardingScreen
 import cc.tomko.outify.ui.screens.player.PlayerContent
@@ -127,6 +129,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -170,7 +173,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             GlobalPopupController.show(PopupSpec.NotificationPermission)
@@ -302,6 +305,14 @@ class MainActivity : ComponentActivity() {
         val playerSheetState = rememberPlayerSheetState()
         val playerListState = rememberLazyListState()
         val scope = rememberCoroutineScope()
+
+        // A page opened from a menu, the queue or a link must not stay hidden behind them.
+        LaunchedEffect(Unit) {
+            snapshotFlow { backStack.toList() }.drop(1).collect {
+                sheetState.hide()
+                if (playerSheetState.isExpanded) scope.launch { playerSheetState.collapse() }
+            }
+        }
 
         val interfaceSettings by viewModel
             .interfaceSettings
@@ -466,10 +477,11 @@ class MainActivity : ComponentActivity() {
                                             playNext = { viewModel.playNext(it.toUriString()) },
                                             startRadio = { viewModel.startRadio(it) },
                                             openRadio = {
-                                                val uri =
-                                                    viewModel.getRadioUri(it)
-                                                        ?: return@GlobalPopupHost
-                                                backStack.add(Route.PlaylistScreen(uri))
+                                                scope.launch {
+                                                    val uri = viewModel.getRadioUri(it)
+                                                    if (uri != null) backStack.add(Route.PlaylistScreen(uri))
+                                                    else InAppNotificationController.show(context.getString(R.string.home_feed_error))
+                                                }
                                             },
                                             addToPlaylist = { viewModel.addToPlaylist(it) },
                                             toggleLike = { viewModel.favorite(it.toUriString()) },

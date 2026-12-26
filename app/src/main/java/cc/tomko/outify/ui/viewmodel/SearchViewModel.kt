@@ -1,5 +1,6 @@
 package cc.tomko.outify.ui.viewmodel
 
+import android.content.Context
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -29,7 +30,9 @@ import cc.tomko.outify.reccobeats.RecommendationConfig
 import cc.tomko.outify.reccobeats.Recommendations
 import cc.tomko.outify.ui.model.search.SearchHistoryItem
 import cc.tomko.outify.ui.model.search.SearchResultType
+import cc.tomko.outify.ui.notifications.InAppNotificationController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -71,6 +74,7 @@ class SearchViewModel @Inject constructor(
     private val userProfile: UserProfile,
     private val collectionSessions: CollectionSessionState,
     private val tasteProfile: cc.tomko.outify.data.repository.TasteProfile,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val queryFlow = MutableStateFlow("")
 
@@ -593,15 +597,17 @@ class SearchViewModel @Inject constructor(
     fun fetchRecommendations(seedIds: List<String>, config: RecommendationConfig) {
         viewModelScope.launch {
             _isLoading.value = true
-            val trackIds = recommendations.fetchRecommendations(50, seedIds.toTypedArray(), config)
-            if (trackIds.isEmpty()) {
-                _isLoading.value = false
-                return@launch
+            val tracks = try {
+                val uris = recommendations.fetchRecommendations(50, seedIds.toTypedArray(), config)
+                    .map { "spotify:track:$it" }
+                withContext(Dispatchers.IO) { metadata.getTrackMetadata(uris) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("SearchViewModel", "recommendations failed", e)
+                emptyList()
             }
-            val uris = trackIds.map { "spotify:track:$it" }
-            val tracks = withContext(Dispatchers.IO) {
-                metadata.getTrackMetadata(uris)
-            }
+            if (tracks.isEmpty()) InAppNotificationController.show(context.getString(R.string.home_feed_error))
             loadTrackResults(tracks)
         }
     }

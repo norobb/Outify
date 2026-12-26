@@ -263,7 +263,7 @@ fun SharedTransitionScope.TrackDetailScreen(
                             },
                             shape = MaterialShapes.Cookie9Sided.toShape()
                         ) {
-                            Icon(Icons.Rounded.PlayArrow, null)
+                            Icon(Icons.Rounded.PlayArrow, stringResource(R.string.common_play))
                         }
                     },
                     actionButtonContent = {
