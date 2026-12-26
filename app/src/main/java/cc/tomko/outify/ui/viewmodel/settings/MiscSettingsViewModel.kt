@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cc.tomko.outify.BuildConfig
+import cc.tomko.outify.data.repository.AudioDramaRepository
 import cc.tomko.outify.data.repository.BackupRepository
 import cc.tomko.outify.data.repository.CollectionSessionState
 import cc.tomko.outify.data.repository.LikedRepository
@@ -47,6 +48,7 @@ class MiscSettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val backupRepository: BackupRepository,
     private val savedQueueRepository: SavedQueueRepository,
+    private val audioDramas: AudioDramaRepository,
     private val scrobbler: Scrobbler,
 ) : ViewModel() {
 
@@ -208,6 +210,7 @@ class MiscSettingsViewModel @Inject constructor(
             backupRepository.importBackup(uri)
                 .onSuccess {
                     savedQueueRepository.reload()
+                    audioDramas.reload()
                     _backupStatus.value = BackupStatus.Success("Settings restored")
                 }
                 .onFailure { e ->

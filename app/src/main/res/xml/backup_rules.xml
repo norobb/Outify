@@ -2,6 +2,12 @@
 <!-- Soloist's API key, Spotify session and binary must never leave the device. -->
 <full-backup-content>
     <exclude domain="file" path="soloist/" />
+    <!-- Copies of that session, and the downloads recorded with it. -->
+    <exclude domain="file" path="soloist-dl/" />
+    <exclude domain="file" path="offline/" />
+    <exclude domain="database" path="offline.db" />
+    <exclude domain="database" path="offline.db-wal" />
+    <exclude domain="database" path="offline.db-shm" />
     <!-- Encrypted with a key in this phone's keystore (ListenBrainz token). -->
     <exclude domain="sharedpref" path="tink_secure_storage.xml" />
 </full-backup-content>

@@ -170,7 +170,8 @@ class BackupRepository @Inject constructor(
         val jsonString = json.encodeToString(backup)
 
         withContext(Dispatchers.IO) {
-            context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+            // "w" alone keeps the rest of a longer old file.
+            context.contentResolver.openOutputStream(uri, "wt")?.use { outputStream ->
                 outputStream.write(jsonString.toByteArray(Charsets.UTF_8))
             } ?: throw IllegalStateException("Cannot open file for writing")
         }

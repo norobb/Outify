@@ -143,11 +143,14 @@ class AudioDramaRepository @Inject constructor(
     private var shuffleOffFor: String? = null
 
     init {
-        scope.launch {
-            val prefs = dataStore.data.first()
-            _progress.value = decode(prefs[SettingsRepository.Keys.AudioDrama.PROGRESS]) ?: emptyList()
-            _overrides.value = decode(prefs[SettingsRepository.Keys.AudioDrama.OVERRIDES]) ?: emptyMap()
-        }
+        scope.launch { reload() }
+    }
+
+    /** Reads what is stored again, e.g. after a backup import. */
+    suspend fun reload() {
+        val prefs = dataStore.data.first()
+        _progress.value = decode(prefs[SettingsRepository.Keys.AudioDrama.PROGRESS]) ?: emptyList()
+        _overrides.value = decode(prefs[SettingsRepository.Keys.AudioDrama.OVERRIDES]) ?: emptyMap()
     }
 
     fun isDrama(albumName: String, artistUri: String?, trackNames: List<String>): Boolean =
