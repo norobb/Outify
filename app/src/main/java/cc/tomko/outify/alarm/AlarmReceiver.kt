@@ -9,6 +9,15 @@ import androidx.core.content.ContextCompat
 /** Rings the alarm, and sets it again when the system has dropped or shifted it. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_CANCEL_SNOOZE) {
+            AlarmScheduler.cancelSnooze(context)
+            return
+        }
+        if (intent.action == ACTION_SNOOZE_OVER) {
+            AlarmScheduler.cancelSnooze(context)
+            ring(context)
+            return
+        }
         if (intent.action != ACTION_FIRE) {
             // Only schedules: a boot receiver must not start audio.
             AlarmScheduler.restore(context)
@@ -16,12 +25,16 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         val alarm = AlarmStore(context).load()
         if (!alarm.enabled) return
-        // triggerAt = 0 so that a daily alarm moves on and a one-shot switches off.
+        // triggerAt = 0 so that a repeating alarm moves on and a one-shot switches off.
         AlarmScheduler.apply(
             context,
-            if (alarm.daily) alarm.copy(triggerAt = 0).rescheduled(System.currentTimeMillis())
+            if (alarm.days.isNotEmpty()) alarm.copy(triggerAt = 0).rescheduled(System.currentTimeMillis())
             else alarm.copy(enabled = false, triggerAt = 0)
         )
+        ring(context)
+    }
+
+    private fun ring(context: Context) {
         try {
             ContextCompat.startForegroundService(context, Intent(context, AlarmService::class.java))
         } catch (e: IllegalStateException) {
@@ -31,5 +44,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_FIRE = "cc.tomko.outify.alarm.FIRE"
+        const val ACTION_SNOOZE_OVER = "cc.tomko.outify.alarm.SNOOZE_OVER"
+        const val ACTION_CANCEL_SNOOZE = "cc.tomko.outify.alarm.CANCEL_SNOOZE"
     }
 }

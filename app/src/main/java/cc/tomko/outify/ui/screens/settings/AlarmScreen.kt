@@ -3,6 +3,12 @@ package cc.tomko.outify.ui.screens.settings
 import android.content.Intent
 import android.provider.Settings
 import android.text.format.DateFormat
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -14,6 +20,7 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,8 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,7 +49,10 @@ import cc.tomko.outify.ui.components.SettingsScaffold
 import cc.tomko.outify.ui.components.SettingsSection
 import cc.tomko.outify.ui.components.SwitchPreferenceEntry
 import cc.tomko.outify.ui.viewmodel.settings.AlarmViewModel
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,12 +141,34 @@ fun AlarmScreen(
                     )
                 }
                 entry {
-                    SwitchPreferenceEntry(
-                        title = { Text(stringResource(R.string.alarm_daily)) },
-                        icon = { Icon(Icons.Default.Repeat, contentDescription = null) },
-                        isChecked = alarm.daily,
-                        onCheckedChange = { on -> viewModel.update { it.copy(daily = on) } },
-                    )
+                    Column {
+                        PreferenceEntry(
+                            title = { Text(stringResource(R.string.alarm_repeat)) },
+                            description = when (alarm.days.size) {
+                                0 -> stringResource(R.string.alarm_once)
+                                7 -> stringResource(R.string.alarm_every_day)
+                                else -> alarm.days.sorted().joinToString { it.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
+                            },
+                            icon = { Icon(Icons.Default.Repeat, contentDescription = null) },
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            DayOfWeek.entries.forEach { day ->
+                                val name = day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                                FilledTonalIconToggleButton(
+                                    checked = day in alarm.days,
+                                    onCheckedChange = { on ->
+                                        viewModel.update { it.copy(days = if (on) it.days + day else it.days - day) }
+                                    },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Text(name.take(1), Modifier.clearAndSetSemantics { contentDescription = name })
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

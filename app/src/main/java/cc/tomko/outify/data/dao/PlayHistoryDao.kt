@@ -33,6 +33,9 @@ interface PlayHistoryDao {
     @Query("SELECT COUNT(*) FROM play_history WHERE playedAt >= :since")
     suspend fun count(since: Long): Int
 
+    @Query("SELECT * FROM play_history ORDER BY playedAt DESC LIMIT :limit")
+    suspend fun latest(limit: Int): List<PlayHistoryEntity>
+
     @Query("SELECT playedAt, uri, artistId FROM play_history WHERE playedAt >= :since AND uri LIKE 'spotify:track:%'")
     suspend fun trackRows(since: Long): List<PlayRow>
 

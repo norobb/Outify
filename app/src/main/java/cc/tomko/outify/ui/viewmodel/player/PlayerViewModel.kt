@@ -205,6 +205,8 @@ class PlayerViewModel @Inject constructor(
         if (minutes == null) sleepTimer.cancel() else sleepTimer.start(minutes)
     }
 
+    fun setSleepTimerEndOfSong() = sleepTimer.startEndOfSong()
+
     fun setPlaybackSpeed(speed: Float) {
         spirc.setSpeed(speed)
     }

@@ -888,6 +888,7 @@
     <string name="recap_minutes">minutes listened</string>
     <string name="recap_plays">plays</string>
     <string name="recap_all_time">All time</string>
+    <string name="recap_latest">Recently played</string>
     <string name="recap_habits">Listening habits</string>
     <string name="recap_different_songs">Different songs</string>
     <string name="recap_different_artists">Different artists</string>
@@ -915,6 +916,9 @@
     <string name="sleep_timer">Sleep timer</string>
     <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_minutes_left">%1$d min left</string>
+    <string name="sleep_timer_end">At the end</string>
+    <string name="sleep_timer_end_of_song">End of this song</string>
+    <string name="sleep_timer_end_of_episode">End of this episode</string>
     <string name="sleep_timer_off">Turn off</string>
     <string name="wrapped_title">Spotify Wrapped 2026</string>
     <string name="wrapped_minutes_genre">%1$s minutes · top genre %2$s</string>
@@ -954,7 +958,11 @@
     <string name="alarm_permission">Allow alarms and reminders</string>
     <string name="alarm_permission_desc">Android needs this to ring at the exact time</string>
     <string name="alarm_time">Time</string>
-    <string name="alarm_daily">Repeat daily</string>
+    <string name="alarm_repeat">Repeat</string>
+    <string name="alarm_once">Rings once</string>
+    <string name="alarm_every_day">Every day</string>
+    <string name="alarm_snooze">Snooze %1$d min</string>
+    <string name="alarm_snoozed_until">Snoozed until %1$s</string>
     <string name="alarm_playlist">Playlist</string>
     <string name="alarm_shuffle">Shuffle</string>
     <string name="alarm_volume">Target volume</string>

@@ -108,6 +108,7 @@ import cc.tomko.outify.core.model.Episode
 import cc.tomko.outify.core.model.PlayableAudio
 import cc.tomko.outify.core.model.getCover
 import cc.tomko.outify.data.setting.LocalUiSettings
+import cc.tomko.outify.playback.SleepTimer
 import cc.tomko.outify.playback.model.RepeatMode
 import cc.tomko.outify.ui.GlobalPopupController
 import cc.tomko.outify.ui.Haptics
@@ -235,6 +236,7 @@ fun PlayerContent(
             onVideoClick = onToggleVideo,
             sleepEndsAtMs = sleepEndsAtMs,
             onSleepTimer = viewModel::setSleepTimer,
+            onSleepTimerEndOfSong = viewModel::setSleepTimerEndOfSong,
         )
     }
 
@@ -576,6 +578,7 @@ private fun MoreActionsSection(
     onVideoClick: () -> Unit,
     sleepEndsAtMs: Long?,
     onSleepTimer: (Int?) -> Unit,
+    onSleepTimerEndOfSong: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -643,7 +646,9 @@ private fun MoreActionsSection(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.sleep_timer)) },
                             trailingIcon = {
-                                if (sleepEndsAtMs != null) {
+                                if (sleepEndsAtMs == SleepTimer.END_OF_SONG) {
+                                    Text(stringResource(R.string.sleep_timer_end))
+                                } else if (sleepEndsAtMs != null) {
                                     val left = ((sleepEndsAtMs - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1)
                                     Text(stringResource(R.string.sleep_timer_minutes_left, left.toInt()))
                                 }
@@ -657,6 +662,12 @@ private fun MoreActionsSection(
                                 onClick = { menu = 0; onSleepTimer(minutes) },
                             )
                         }
+                        DropdownMenuItem(
+                            text = {
+                                Text(stringResource(if (isEpisode) R.string.sleep_timer_end_of_episode else R.string.sleep_timer_end_of_song))
+                            },
+                            onClick = { menu = 0; onSleepTimerEndOfSong() },
+                        )
                         if (sleepEndsAtMs != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.sleep_timer_off)) },

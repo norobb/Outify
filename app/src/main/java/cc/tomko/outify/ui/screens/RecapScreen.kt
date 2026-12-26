@@ -1,5 +1,6 @@
 package cc.tomko.outify.ui.screens
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -121,6 +122,22 @@ fun RecapScreen(
         state.habits?.let { habits ->
             item { Heading(stringResource(R.string.recap_habits)) }
             item { Habits(habits) }
+        }
+        item { Heading(stringResource(R.string.recap_latest)) }
+        state.latest.forEach { play ->
+            item(key = "latest-${play.id}") {
+                ListItem(
+                    headlineContent = { Text(play.name) },
+                    supportingContent = {
+                        val time = DateUtils.formatDateTime(
+                            context, play.playedAt, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL
+                        )
+                        Text(listOf(play.artistName, time).filter { it.isNotBlank() }.joinToString(" · "))
+                    },
+                    leadingContent = { SmartImage(url = play.imageUrl, imageSize = 48.dp, shape = MaterialTheme.shapes.small) },
+                    modifier = Modifier.clickable { viewModel.play(play.uri) }
+                )
+            }
         }
         item {
             Text(

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cc.tomko.outify.core.model.OutifyUri
 import cc.tomko.outify.core.spirc.SpircWrapper
 import cc.tomko.outify.data.database.history.PlayCount
+import cc.tomko.outify.data.database.history.PlayHistoryEntity
 import cc.tomko.outify.data.repository.ListeningHabits
 import cc.tomko.outify.data.repository.listeningHabits
 import cc.tomko.outify.data.repository.TasteProfile
@@ -30,6 +31,8 @@ data class RecapState(
     val topTracks: List<PlayCount> = emptyList(),
     val topShows: List<PlayCount> = emptyList(),
     val habits: ListeningHabits? = null,
+    /** Newest first, whatever the period. */
+    val latest: List<PlayHistoryEntity> = emptyList(),
 )
 
 /** Outify's own "Wrapped": built from the local play history, nothing leaves the device. */
@@ -71,6 +74,7 @@ class RecapViewModel @Inject constructor(
                 topTracks = taste.topTracks(since, 5),
                 topShows = taste.topShows(since, 3),
                 habits = listeningHabits(taste.trackRows(since), ZoneId.systemDefault()),
+                latest = taste.latestPlays(20),
             )
         }
     }

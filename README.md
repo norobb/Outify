@@ -62,7 +62,8 @@ Third-party, open-source Android Spotify client with Material 3, using librespot
 - Offline listening (alpha): download playlists, albums and liked songs in AAC or lossless FLAC, see [OFFLINE.md](./docs/OFFLINE.md)
     - downloads run in the background and are never shown as playback; your own music keeps playing
     - offline, the library shows what is downloaded, and your name and profile picture stay
-- Alarm (Settings → Alarm): wake up to a playlist or your liked songs, with slowly rising volume
+- Alarm (Settings → Alarm): wake up to a playlist or your liked songs, with slowly rising volume, on the weekdays you choose, with snooze
+- Sleep timer: after a set time, or at the end of the song or episode
 - Optional scrobbling to ListenBrainz with your own token, see [SCROBBLING.md](./docs/SCROBBLING.md)
 - Share up to five lyrics lines as an image card with the cover and its colours
 - Jams, queue, radio and synced lyrics; join a Jam from its sheet by pasting the link or photographing the QR code
@@ -72,7 +73,7 @@ Third-party, open-source Android Spotify client with Material 3, using librespot
 - Search ranked by your listening taste: the version of a song closest to what you usually play comes first, and podcast searches show shows and episodes first
 - Search for other users' profiles
 - "New for you" on the home screen, based on what you listen to
-- Your recap: minutes, plays, top artists, songs, podcasts and listening habits for the year, the last 30 days or all time
+- Your recap: minutes, plays, top artists, songs, podcasts and listening habits for the year, the last 30 days or all time, plus what you played last and when
 
 **Everywhere**
 - Android Auto: home, recently played, liked songs, playlists, albums, artists, recommendations and search

@@ -61,7 +61,9 @@ class AlarmService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        // Without the permission to ring again it keeps ringing.
+        if (intent?.action == ACTION_SNOOZE && !AlarmScheduler.snooze(this)) return START_NOT_STICKY
+        if (intent?.action == ACTION_STOP || intent?.action == ACTION_SNOOZE) {
             run?.cancel()
             // Not while another device has playback: that is not ours to pause.
             if (playback.state.value.isActiveDevice) spirc.playerPause()
@@ -199,6 +201,9 @@ class AlarmService : Service() {
         val stop = PendingIntent.getService(
             this, 0, Intent(this, AlarmService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE
         )
+        val snooze = PendingIntent.getService(
+            this, 0, Intent(this, AlarmService::class.java).setAction(ACTION_SNOOZE), PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(getString(R.string.alarm_title))
@@ -207,6 +212,7 @@ class AlarmService : Service() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
             .setContentIntent(open)
+            .addAction(0, getString(R.string.alarm_snooze, AlarmScheduler.SNOOZE_MINUTES), snooze)
             .addAction(0, getString(R.string.alarm_stop), stop)
             .build()
         ServiceCompat.startForeground(
@@ -222,13 +228,14 @@ class AlarmService : Service() {
         super.onDestroy()
     }
 
-    private companion object {
-        const val TAG = "AlarmService"
-        const val ACTION_STOP = "cc.tomko.outify.alarm.STOP"
+    companion object {
         const val CHANNEL = "alarm"
-        const val NOTIFICATION_ID = 4712
-        const val START_TIMEOUT_MS = 60_000L
-        const val FALLBACK_MS = 10 * 60_000L
-        const val MAX_MS = 60 * 60_000L
+        private const val TAG = "AlarmService"
+        private const val ACTION_STOP = "cc.tomko.outify.alarm.STOP"
+        private const val ACTION_SNOOZE = "cc.tomko.outify.alarm.SNOOZE"
+        private const val NOTIFICATION_ID = 4712
+        private const val START_TIMEOUT_MS = 60_000L
+        private const val FALLBACK_MS = 10 * 60_000L
+        private const val MAX_MS = 60 * 60_000L
     }
 }

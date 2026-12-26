@@ -1,6 +1,7 @@
 package cc.tomko.outify.alarm
 
 import android.content.Context
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -11,7 +12,8 @@ data class Alarm(
     val enabled: Boolean = false,
     val hour: Int = 7,
     val minute: Int = 0,
-    val daily: Boolean = false,
+    /** Weekdays it repeats on; empty: rings once. */
+    val days: Set<DayOfWeek> = emptySet(),
     val uri: String = "outify:liked",
     /** Playlist name, empty for Liked songs. */
     val name: String = "",
@@ -21,13 +23,13 @@ data class Alarm(
     val triggerAt: Long = 0,
 )
 
-/** The next time the clock shows [hour]:[minute] after [now], in the zone of [now]. */
-fun nextTrigger(now: ZonedDateTime, hour: Int, minute: Int): Long {
+/** The next time the clock shows [hour]:[minute] after [now] on one of [days] (empty: any), in the zone of [now]. */
+fun nextTrigger(now: ZonedDateTime, hour: Int, minute: Int, days: Set<DayOfWeek> = emptySet()): Long {
     val time = LocalTime.of(hour, minute)
-    val today = ZonedDateTime.of(now.toLocalDate(), time, now.zone)
-    val next = if (today.isAfter(now)) today
-    else ZonedDateTime.of(now.toLocalDate().plusDays(1), time, now.zone)
-    return next.toInstant().toEpochMilli()
+    // Up to a week ahead: today's weekday may be the only one and its time already over.
+    return (0L..7L).map { ZonedDateTime.of(now.toLocalDate().plusDays(it), time, now.zone) }
+        .first { it.isAfter(now) && (days.isEmpty() || it.dayOfWeek in days) }
+        .toInstant().toEpochMilli()
 }
 
 /** How long after its time an alarm may still be on its way to the receiver. */
@@ -41,8 +43,8 @@ private const val DELIVERY_GRACE_MS = 60_000L
 fun Alarm.rescheduled(nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Alarm = when {
     !enabled -> copy(triggerAt = 0)
     triggerAt in nowMs - DELIVERY_GRACE_MS..nowMs -> this
-    !daily && triggerAt in 1..nowMs -> copy(enabled = false, triggerAt = 0)
-    else -> copy(triggerAt = nextTrigger(Instant.ofEpochMilli(nowMs).atZone(zone), hour, minute))
+    days.isEmpty() && triggerAt in 1..nowMs -> copy(enabled = false, triggerAt = 0)
+    else -> copy(triggerAt = nextTrigger(Instant.ofEpochMilli(nowMs).atZone(zone), hour, minute, days))
 }
 
 /** Volume step [elapsedMs] into a linear ramp from 1 to [target]. */
@@ -60,7 +62,9 @@ class AlarmStore(context: Context) {
             enabled = prefs.getBoolean("enabled", d.enabled),
             hour = prefs.getInt("hour", d.hour),
             minute = prefs.getInt("minute", d.minute),
-            daily = prefs.getBoolean("daily", d.daily),
+            days = prefs.getStringSet("days", null)?.map(DayOfWeek::valueOf)?.toSet()
+                // Before weekdays could be chosen: the old switch.
+                ?: if (prefs.getBoolean("daily", false)) DayOfWeek.entries.toSet() else d.days,
             uri = prefs.getString("uri", d.uri) ?: d.uri,
             name = prefs.getString("name", d.name) ?: d.name,
             shuffle = prefs.getBoolean("shuffle", d.shuffle),
@@ -75,7 +79,7 @@ class AlarmStore(context: Context) {
             .putBoolean("enabled", alarm.enabled)
             .putInt("hour", alarm.hour)
             .putInt("minute", alarm.minute)
-            .putBoolean("daily", alarm.daily)
+            .putStringSet("days", alarm.days.map { it.name }.toSet())
             .putString("uri", alarm.uri)
             .putString("name", alarm.name)
             .putBoolean("shuffle", alarm.shuffle)

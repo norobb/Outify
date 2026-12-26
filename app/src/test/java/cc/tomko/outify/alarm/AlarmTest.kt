@@ -1,5 +1,6 @@
 package cc.tomko.outify.alarm
 
+import java.time.DayOfWeek
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -21,6 +22,15 @@ class AlarmTest {
     }
 
     @Test
+    fun ringsOnTheNextChosenWeekday() {
+        // 2027-01-10 is a Sunday.
+        val weekdays = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
+        assertEquals(millis(at(1, 11, 7, 0)), nextTrigger(at(1, 8, 7, 0), 7, 0, weekdays))
+        assertEquals(millis(at(1, 17, 7, 0)), nextTrigger(at(1, 10, 7, 0), 7, 0, setOf(DayOfWeek.SUNDAY)))
+        assertEquals(millis(at(1, 10, 7, 0)), nextTrigger(at(1, 10, 6, 0), 7, 0, setOf(DayOfWeek.SUNDAY)))
+    }
+
+    @Test
     fun followsTheWallClockAcrossDaylightSaving() {
         // Clocks jump 2:00 -> 3:00 on 2027-03-28.
         assertEquals(millis(at(3, 28, 7, 0)), nextTrigger(at(3, 27, 8, 0), 7, 0))
@@ -32,7 +42,7 @@ class AlarmTest {
         val now = millis(at(1, 10, 9, 0))
         val missed = Alarm(enabled = true, triggerAt = millis(at(1, 10, 7, 0)))
         assertFalse(missed.rescheduled(now, zone).enabled)
-        assertEquals(millis(at(1, 11, 7, 0)), missed.copy(daily = true).rescheduled(now, zone).triggerAt)
+        assertEquals(millis(at(1, 11, 7, 0)), missed.copy(days = DayOfWeek.entries.toSet()).rescheduled(now, zone).triggerAt)
         assertEquals(millis(at(1, 11, 7, 0)), missed.copy(triggerAt = 0).rescheduled(now, zone).triggerAt)
     }
 
@@ -40,7 +50,7 @@ class AlarmTest {
     fun alarmThatIsJustDueKeepsItsTimeSoItStillRings() {
         val due = millis(at(1, 10, 7, 0))
         val alarm = Alarm(enabled = true, triggerAt = due)
-        listOf(alarm, alarm.copy(daily = true)).forEach {
+        listOf(alarm, alarm.copy(days = DayOfWeek.entries.toSet())).forEach {
             assertEquals(it, it.rescheduled(due, zone))
             assertEquals(it, it.rescheduled(due + 60_000, zone))
         }
