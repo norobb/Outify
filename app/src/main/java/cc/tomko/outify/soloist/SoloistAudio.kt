@@ -83,7 +83,9 @@ object SoloistAudio {
 
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && playing) {
+            if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY && (playing || pausedForFocus)) {
+                // Unplugged during a call: do not go on over the speaker after it.
+                pausedForFocus = false
                 Log.i(TAG, "audio becoming noisy: pausing")
                 SoloistManager.command("pause")
             }

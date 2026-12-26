@@ -152,7 +152,10 @@ class PlaybackService : MediaLibraryService(),
     private val becomingNoisyListener = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
-            if (playbackStateHolder.localPlaybackAllowed && player.playWhenReady) player.pause()
+            // Also when a call has paused it: it must not go on over the speaker afterwards.
+            if (playbackStateHolder.localPlaybackAllowed &&
+                (player.playWhenReady || playbackStateHolder.playbackIntent.state.value.focusPaused)
+            ) player.pause()
         }
     }
 

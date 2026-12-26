@@ -3,6 +3,8 @@ package cc.tomko.outify.playback.video
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -57,7 +59,16 @@ class VideoPlayerHolder @Inject constructor(
         val manifest = DashManifestParser().parse(Uri.parse(SEGMENT_HOST), mpd.byteInputStream())
         val source = DashMediaSource.Factory(DefaultHttpDataSource.Factory())
             .createMediaSource(manifest, MediaItem.fromUri(SEGMENT_HOST))
-        _player.value = ExoPlayer.Builder(context).build().apply {
+        _player.value = ExoPlayer.Builder(context)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                    .build(),
+                /* handleAudioFocus = */ true
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build().apply {
             setMediaSource(source)
             seekTo(startMs)
             prepare()

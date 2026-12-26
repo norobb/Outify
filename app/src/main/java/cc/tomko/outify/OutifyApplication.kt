@@ -7,12 +7,15 @@ import android.widget.Toast
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
+import androidx.glance.appwidget.updateAll
 import androidx.media3.common.util.UnstableApi
 import cc.tomko.outify.core.spirc.SpircController
 import cc.tomko.outify.data.database.AppDatabase
 import cc.tomko.outify.data.repository.SettingsRepository
 import cc.tomko.outify.data.repository.UserProfileCache
+import cc.tomko.outify.playback.PlaybackStateHolder
 import cc.tomko.outify.playback.model.soloistLevel
+import cc.tomko.outify.ui.widgets.PlaybackWidget
 import cc.tomko.outify.utils.ExceptionCollector
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -25,6 +28,9 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -62,6 +68,9 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject
     lateinit var spircController: SpircController
+
+    @Inject
+    lateinit var playbackStateHolder: PlaybackStateHolder
 
     @Inject
     lateinit var tasteProfile: cc.tomko.outify.data.repository.TasteProfile
@@ -149,5 +158,16 @@ class OutifyApplication : Application(), SingletonImageLoader.Factory {
         tasteProfile.startRecording(appScope)
         audioDramas.startTracking(appScope)
         scrobbler.start()
+
+        // Glance only follows the state for under a minute after an update.
+        appScope.launch {
+            playbackStateHolder.state.map { it.currentAudio to it.isPlaying }
+                .distinctUntilChanged()
+                .conflate()
+                .collect {
+                    runCatching { PlaybackWidget().updateAll(applicationContext) }
+                        .onFailure { Log.w("OutifyApplication", "widget update failed", it) }
+                }
+        }
     }
 }

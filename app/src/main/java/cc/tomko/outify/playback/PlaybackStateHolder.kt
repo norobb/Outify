@@ -427,7 +427,9 @@ class PlaybackStateHolder @Inject constructor() {
     fun setAudio(audio: PlayableAudio?) {
         updateLocal { current ->
             if (current.currentAudio == audio) current
-            else current.copy(currentAudio = audio)
+            else if (current.currentAudio?.uri == audio?.uri) current.copy(currentAudio = audio)
+            // The duration was the previous song's.
+            else current.copy(currentAudio = audio, position = current.position.copy(duration = Duration.ZERO))
         }
     }
 
