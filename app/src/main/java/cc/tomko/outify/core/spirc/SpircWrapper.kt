@@ -938,7 +938,7 @@ class SpircWrapper @Inject constructor(
         if (offlineActive) return@withContext emptyList()
         connectPlayback.snapshot.value?.takeIf { it.isRemote }?.let { return@withContext it.previous }
         val previousTracksJson = Spirc.previousTracks()
-        if (previousTracksJson.isEmpty() || previousTracksJson == "[]") return@withContext emptyList()
+        if (previousTracksJson.isNullOrEmpty() || previousTracksJson == "[]") return@withContext emptyList()
 
         try {
             json.decodeFromString<List<QueueTrackDto>>(previousTracksJson)
@@ -956,7 +956,7 @@ class SpircWrapper @Inject constructor(
         // Playing on another device (a Jam host): its queue comes with the Connect state.
         connectPlayback.snapshot.value?.takeIf { it.isRemote }?.let { return@withContext it.queue }
         val nextTracksJson = Spirc.nextTracks()
-        if (nextTracksJson.isEmpty() || nextTracksJson == "[]") return@withContext emptyList()
+        if (nextTracksJson.isNullOrEmpty() || nextTracksJson == "[]") return@withContext emptyList()
 
         try {
             json.decodeFromString<List<QueueTrackDto>>(nextTracksJson)

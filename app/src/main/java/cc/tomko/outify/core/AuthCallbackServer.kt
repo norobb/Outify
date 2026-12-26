@@ -13,7 +13,7 @@ class AuthCallbackServer(
     port: Int = 5588,
     private val packageName: String = BuildConfig.APPLICATION_ID,
     private val onCodeReceived: (code: String, state: String?) -> Unit
-) : NanoHTTPD(port) {
+) : NanoHTTPD("127.0.0.1", port) {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val stopDelayMs = 350L

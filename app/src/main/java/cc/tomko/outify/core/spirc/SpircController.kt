@@ -139,6 +139,8 @@ class SpircController @Inject constructor(
             }
 
             override fun onRestarted() {
+                // The first start may have failed, and with it the registration.
+                registerCallbacks()
                 finishRuntimeInitialization()
             }
 

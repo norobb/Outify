@@ -252,11 +252,11 @@ object Spirc {
      * Gets the previous tracks from queue
      */
     @JvmStatic
-    external fun previousTracks(): String
+    external fun previousTracks(): String?
 
     /**
      * Gets the next tracks from queue
      */
     @JvmStatic
-    external fun nextTracks(): String
+    external fun nextTracks(): String?
 }
