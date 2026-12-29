@@ -640,7 +640,9 @@ class OfflineManager @Inject constructor(
     companion object {
         private const val TAG = "Offline"
         const val MAX_ATTEMPTS = 3
-        const val MAX_PARALLEL = 4
+        /** What the settings offer. Soloist gives about 1.2x per song; eight side by side still held 1.1x each on a phone. */
+        val PARALLEL_CHOICES = listOf(1, 2, 3, 4, 6, 8)
+        val MAX_PARALLEL = PARALLEL_CHOICES.last()
         private const val MAX_ROUNDS = 6
         private const val RETRY_DELAY_MS = 60_000L
 

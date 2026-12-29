@@ -170,7 +170,7 @@
     <string name="offline_prefer">Downloads auch online abspielen</string>
     <string name="offline_prefer_desc">Heruntergeladene Playlists spielen auch mit Verbindung vom Handy, das spart Daten. Ohne Verbindung tun sie das immer.</string>
     <string name="offline_parallel">Gleichzeitige Downloads</string>
-    <string name="offline_parallel_desc">Ein Soloist-Download dauert etwa so lange wie der Song. Mehrere gleichzeitig gehen schneller, aber Spotify sieht dann mehrere Streams deines Kontos zugleich.</string>
+    <string name="offline_parallel_desc">Ein Soloist-Download dauert fast so lange wie der Song. Mehrere gleichzeitig gehen schneller, brauchen aber mehr Akku, und Spotify sieht dann entsprechend viele Streams deines Kontos zugleich.</string>
     <string name="offline_how_soloist">Downloads werden über Spotify Soloist aufgenommen und im privaten Speicher von Outify abgelegt. Sie spielen nur in Outify und sind für andere Apps nicht sichtbar.</string>
     <string name="offline_status_no_soloist">Downloads brauchen Spotify Soloist. Schalte es unter Einstellungen → Wiedergabe ein.</string>
     <string name="offline_remove_all">Alle Downloads entfernen</string>

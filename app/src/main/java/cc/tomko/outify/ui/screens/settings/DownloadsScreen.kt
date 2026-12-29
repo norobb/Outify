@@ -330,11 +330,12 @@ fun DownloadsScreen(
                                     .fillMaxWidth()
                                     .padding(top = 8.dp)
                             ) {
-                                (1..OfflineManager.MAX_PARALLEL).forEach { n ->
+                                OfflineManager.PARALLEL_CHOICES.forEachIndexed { index, n ->
                                     SegmentedButton(
                                         selected = settings.parallel == n,
                                         onClick = { viewModel.updateSettings { it.copy(parallel = n) } },
-                                        shape = SegmentedButtonDefaults.itemShape(n - 1, OfflineManager.MAX_PARALLEL),
+                                        shape = SegmentedButtonDefaults.itemShape(index, OfflineManager.PARALLEL_CHOICES.size),
+                                        icon = {}, // no room for the check mark with six choices
                                     ) { Text(n.toString()) }
                                 }
                             }

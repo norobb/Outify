@@ -28,7 +28,7 @@ copy of the main instance's signed-in session, its API key set up for that
 dir) and its own PCM FIFO. It plays the song through Spotify's own stack and
 exits at its end; the app encodes the PCM as it arrives. Nothing is decrypted
 by Outify. Soloist plays at about the speed of the music, so one song takes
-roughly its own length; up to four run side by side (default two). Spotify
+roughly its own length; up to eight run side by side (default two). Spotify
 sees these as plays of the account.
 
 The recording Soloists keep the main instance's device ID (Spotify binds the
