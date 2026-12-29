@@ -1016,4 +1016,5 @@
     <string name="queue_clear_message">Removes all upcoming songs. The current song keeps playing.</string>
     <string name="connect_not_allowed">The playing device does not allow this change right now.</string>
     <string name="devices_link_web">Connect Alexa and other devices</string>
+    <string name="search_filter_only">Show only this category</string>
 </resources>

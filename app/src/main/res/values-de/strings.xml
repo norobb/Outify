@@ -254,4 +254,5 @@
     <string name="queue_clear_message">Entfernt alle kommenden Titel. Der aktuelle Titel läuft weiter.</string>
     <string name="connect_not_allowed">Das abspielende Gerät erlaubt diese Änderung gerade nicht.</string>
     <string name="devices_link_web">Alexa und weitere Geräte verbinden</string>
+    <string name="search_filter_only">Nur diese Kategorie anzeigen</string>
 </resources>

@@ -8,6 +8,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,15 +69,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -110,6 +118,8 @@ import cc.tomko.outify.ui.components.user.UserChipAvatar
 import cc.tomko.outify.ui.viewmodel.SearchUiModel
 import cc.tomko.outify.ui.viewmodel.SearchViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -1023,59 +1033,75 @@ fun FiltersBar(
         horizontalArrangement = Arrangement.spacedBy(chipSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Reusable builder for chips
-        @Composable
-        fun FilterChipWithTick(
-            selected: Boolean,
-            onClick: () -> Unit,
-            label: @Composable () -> Unit
-        ) {
-            FilterChip(
+        val chips = listOf(
+            Triple(R.string.search_section_tracks, showTracks, onToggleTracks),
+            Triple(R.string.search_section_artists, showArtists, onToggleArtists),
+            Triple(R.string.search_section_albums, showAlbums, onToggleAlbums),
+            Triple(R.string.search_section_playlists, showPlaylists, onTogglePlaylists),
+            Triple(R.string.search_section_shows, showShows, onToggleShows),
+            Triple(R.string.search_section_episodes, showEpisodes, onToggleEpisodes),
+        )
+        chips.forEachIndexed { index, (label, selected, onToggle) ->
+            HoldableFilterChip(
                 selected = selected,
-                onClick = onClick,
-                label = label,
-                leadingIcon = if (selected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(FilterChipDefaults.IconSize)
-                        )
-                    }
-                } else null
+                label = stringResource(label),
+                onClick = { onToggle(!selected) },
+                onHold = { chips.forEachIndexed { i, (_, _, toggle) -> toggle(i == index) } },
             )
         }
-
-        FilterChipWithTick(
-            selected = showTracks,
-            onClick = { onToggleTracks(!showTracks) }
-        ) { Text(stringResource(R.string.search_section_tracks)) }
-
-        FilterChipWithTick(
-            selected = showArtists,
-            onClick = { onToggleArtists(!showArtists) }
-        ) { Text(stringResource(R.string.search_section_artists)) }
-
-        FilterChipWithTick(
-            selected = showAlbums,
-            onClick = { onToggleAlbums(!showAlbums) }
-        ) { Text(stringResource(R.string.search_section_albums)) }
-
-        FilterChipWithTick(
-            selected = showPlaylists,
-            onClick = { onTogglePlaylists(!showPlaylists) }
-        ) { Text(stringResource(R.string.search_section_playlists)) }
-
-        FilterChipWithTick(
-            selected = showShows,
-            onClick = { onToggleShows(!showShows) }
-        ) { Text(stringResource(R.string.search_section_shows)) }
-
-        FilterChipWithTick(
-            selected = showEpisodes,
-            onClick = { onToggleEpisodes(!showEpisodes) }
-        ) { Text(stringResource(R.string.search_section_episodes)) }
     }
+}
+
+/** A tap toggles it; held, [onHold] runs instead. FilterChip has no long click of its own. */
+@Composable
+internal fun HoldableFilterChip(
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    onHold: () -> Unit,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val currentOnHold by rememberUpdatedState(onHold)
+    val haptics = LocalHapticFeedback.current
+    val holdMillis = LocalViewConfiguration.current.longPressTimeoutMillis
+    val holdLabel = stringResource(R.string.search_filter_only)
+    var held by remember { mutableStateOf(false) }
+
+    LaunchedEffect(interactions) {
+        interactions.interactions.collectLatest {
+            when (it) {
+                is PressInteraction.Press -> {
+                    held = false
+                    delay(holdMillis)
+                    held = true
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    currentOnHold()
+                }
+                // Let go outside the chip: no click follows that would reset it.
+                is PressInteraction.Cancel -> held = false
+            }
+        }
+    }
+
+    FilterChip(
+        selected = selected,
+        // Letting go after a hold also counts as a click: that one must not toggle.
+        onClick = { if (held) held = false else onClick() },
+        label = { Text(label) },
+        modifier = Modifier.semantics {
+            onLongClick(holdLabel) { currentOnHold(); true }
+        },
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(FilterChipDefaults.IconSize)
+                )
+            }
+        } else null,
+        interactionSource = interactions,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
